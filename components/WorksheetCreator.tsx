@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { generateWorksheetContentDetailed, geminiService } from '../services/geminiService';
+import { generateWorksheetContentDetailed, geminiService, FilePart } from '../services/geminiService';
+import { convertPdfToImages } from '../services/pdfService';
 import { exportWorksheetToDocx } from '../docxHelper';
 
 interface WorksheetQuestion {
@@ -27,6 +28,7 @@ const WorksheetCreator: React.FC = () => {
     const [topic, setTopic] = useState('');
     const [subject, setSubject] = useState('Toán');
     const [sampleImage, setSampleImage] = useState<string | null>(null);
+    const [samplePdf, setSamplePdf] = useState<{ name: string; data: string; size: number } | null>(null);
     const [history, setHistory] = useState<Worksheet[]>([]);
     const [showHistory, setShowHistory] = useState(false);
     const [autoGenerateImages, setAutoGenerateImages] = useState(true);
@@ -155,9 +157,34 @@ const WorksheetCreator: React.FC = () => {
         }
     };
 
+    const handlePdfUpload = (file: File) => {
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        if (!isPdf) {
+            alert('Vui lòng chọn tệp có định dạng PDF (.pdf)!');
+            return;
+        }
+        if (file.size > 20 * 1024 * 1024) {
+            alert('Tệp PDF quá lớn (tối đa 20MB). Vui lòng chọn tệp nhỏ hơn!');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (re) => {
+            const result = re.target?.result as string;
+            const base64 = result?.includes(',') ? result.split(',')[1] : result;
+            if (base64) {
+                setSamplePdf({
+                    name: file.name,
+                    data: base64,
+                    size: file.size
+                });
+            }
+        };
+        reader.readAsDataURL(file);
+    };
+
     const handleGenerate = async () => {
-        if (!topic.trim() && !sampleImage) {
-            alert('Vui lòng nhập chủ đề hoặc tải lên ảnh mẫu!');
+        if (!topic.trim() && !sampleImage && !samplePdf) {
+            alert('Vui lòng nhập chủ đề, tải lên ảnh mẫu hoặc thêm tệp PDF!');
             return;
         }
 
@@ -168,20 +195,54 @@ const WorksheetCreator: React.FC = () => {
         }
 
         setIsGenerating(true);
-        setProgress('Đang đọc ảnh mẫu và tạo nội dung câu hỏi...');
+        setProgress(samplePdf ? 'Đang đọc tệp PDF mẫu và chuẩn bị nội dung...' : 'Đang đọc tài liệu mẫu và tạo nội dung câu hỏi...');
 
         try {
-            const fileParts = sampleImage ? [{ inlineData: { data: sampleImage.split(',')[1], mimeType: 'image/png' } }] : undefined;
+            const fileParts: FilePart[] = [];
 
-            // Logic xử lý prompt: Nếu có ảnh, yêu cầu AI học theo cấu trúc ảnh nhưng tạo nội dung mới
-            let effectiveTopic = topic;
             if (sampleImage) {
-                effectiveTopic = `HÃY TẠO PHIẾU BÀI TẬP MỚI DỰA TRÊN ẢNH MẪU.\n`;
-                if (topic.trim()) effectiveTopic += `Chủ đề yêu cầu: "${topic}".\n`;
-                effectiveTopic += `Yêu cầu quan trọng: Phân tích ảnh đính kèm để hiểu cấu trúc, dạng bài và độ khó. Sau đó tạo ra các câu hỏi MỚI HOÀN TOÀN (không chép lại nội dung cũ) có phong cách tương tự ảnh mẫu${topic.trim() ? ` và phù hợp với chủ đề "${topic}"` : ''}.`;
+                const mimeMatch = sampleImage.match(/^data:([^;]+);base64,/);
+                const imgMime = mimeMatch ? mimeMatch[1] : 'image/png';
+                const imgData = sampleImage.includes(',') ? sampleImage.split(',')[1] : sampleImage;
+                fileParts.push({ inlineData: { data: imgData, mimeType: imgMime } });
             }
 
-            const content = await generateWorksheetContentDetailed(effectiveTopic, subject, config, fileParts);
+            if (samplePdf) {
+                try {
+                    const pdfImages = await convertPdfToImages(samplePdf.data, 10);
+                    if (pdfImages.length > 0) {
+                        pdfImages.forEach((img) => {
+                            fileParts.push({ inlineData: img.inlineData });
+                        });
+                    } else {
+                        fileParts.push({ inlineData: { data: samplePdf.data, mimeType: 'application/pdf' } });
+                    }
+                } catch (pdfErr) {
+                    console.warn('Chuyển PDF sang ảnh thất bại, gửi trực tiếp PDF cho AI:', pdfErr);
+                    fileParts.push({ inlineData: { data: samplePdf.data, mimeType: 'application/pdf' } });
+                }
+                setProgress('Đã đọc xong tệp PDF! AI đang soạn câu hỏi...');
+            }
+
+            // Logic xử lý prompt: Nếu có ảnh hoặc PDF mẫu, yêu cầu AI học theo cấu trúc tài liệu mẫu nhưng tạo nội dung mới
+            let effectiveTopic = topic;
+            if (sampleImage || samplePdf) {
+                const sourceLabel = sampleImage && samplePdf
+                    ? `ẢNH MẪU VÀ TỆP PDF MẪU (${samplePdf.name})`
+                    : samplePdf
+                        ? `TỆP PDF MẪU (${samplePdf.name})`
+                        : 'ẢNH MẪU';
+                effectiveTopic = `HÃY TẠO PHIẾU BÀI TẬP MỚI DỰA TRÊN ${sourceLabel}.\n`;
+                if (topic.trim()) effectiveTopic += `Chủ đề yêu cầu: "${topic}".\n`;
+                effectiveTopic += `Yêu cầu quan trọng: Phân tích kỹ tài liệu đính kèm để hiểu nội dung, cấu trúc, dạng bài và độ khó. Sau đó tạo ra các câu hỏi MỚI HOÀN TOÀN (không chép lại nội dung cũ) có phong cách tương tự tài liệu mẫu${topic.trim() ? ` và phù hợp với chủ đề "${topic}"` : ''}.`;
+            }
+
+            const content = await generateWorksheetContentDetailed(
+                effectiveTopic,
+                subject,
+                config,
+                fileParts.length > 0 ? fileParts : undefined
+            );
             if (forceStopRef.current) throw new Error('Yêu cầu đã bị dừng.');
 
             // Kiểm tra xem content có lỗi không
@@ -525,22 +586,48 @@ const WorksheetCreator: React.FC = () => {
                                 </select>
                             </div>
                             <div style={{ gridColumn: 'span 1 md:span 2' }}>
-                                <label style={{ fontWeight: 'bold', display: 'block', marginBottom: '8px' }}>💡 Chủ đề / Lời nhắc (Nếu có ảnh mẫu, AI sẽ tạo phiếu mới có cấu trúc tương tự):</label>
-                                <div style={{ display: 'flex', gap: '10px' }}>
-                                    <input type="text" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="VD: So sánh số có 2 chữ số..." style={{ flex: 1, padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }} />
-                                    <input type="file" id="sample-upload" hidden onChange={(e: any) => {
-                                        const file = e.target.files[0];
+                                <label style={{ fontWeight: 'bold', display: 'block', marginBottom: '8px' }}>💡 Chủ đề / Lời nhắc (Nếu có ảnh hoặc tệp PDF mẫu, AI sẽ tạo phiếu mới có cấu trúc tương tự):</label>
+                                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                                    <input type="text" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="VD: So sánh số có 2 chữ số..." style={{ flex: 1, minWidth: '200px', padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }} />
+                                    <input type="file" id="sample-upload" accept="image/*" hidden onChange={(e: any) => {
+                                        const file = e.target.files?.[0];
                                         if (file) {
-                                            const reader = new FileReader();
-                                            reader.onload = (re) => setSampleImage(re.target?.result as string);
-                                            reader.readAsDataURL(file);
+                                            if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+                                                handlePdfUpload(file);
+                                            } else {
+                                                const reader = new FileReader();
+                                                reader.onload = (re) => setSampleImage(re.target?.result as string);
+                                                reader.readAsDataURL(file);
+                                            }
                                         }
+                                        e.target.value = '';
                                     }} />
-                                    <button onClick={() => document.getElementById('sample-upload')?.click()} style={{ padding: '0 15px', background: sampleImage ? '#4CAF50' : '#2196F3', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '13px' }}>
+                                    <input type="file" id="pdf-sample-upload" accept="application/pdf,.pdf" hidden onChange={(e: any) => {
+                                        const file = e.target.files?.[0];
+                                        if (file) {
+                                            handlePdfUpload(file);
+                                        }
+                                        e.target.value = '';
+                                    }} />
+                                    <button type="button" onClick={() => document.getElementById('sample-upload')?.click()} style={{ padding: '10px 15px', background: sampleImage ? '#4CAF50' : '#2196F3', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                                         {sampleImage ? '✅ Đã có ảnh mẫu' : '📸 Chọn ảnh mẫu'}
                                     </button>
+                                    <button type="button" onClick={() => document.getElementById('pdf-sample-upload')?.click()} style={{ padding: '10px 15px', background: samplePdf ? '#4CAF50' : '#E53935', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                                        {samplePdf ? '✅ Đã có tệp PDF' : '📄 Thêm tệp PDF'}
+                                    </button>
                                 </div>
-                                {sampleImage && <div style={{ marginTop: '10px', fontSize: '11px', color: '#4CAF50' }}>AI sẽ tạo phiếu mới có cấu trúc giống ảnh mẫu này. <button onClick={() => setSampleImage(null)} style={{ border: 'none', background: 'none', color: '#F44336', cursor: 'pointer', textDecoration: 'underline' }}>Xóa ảnh</button></div>}
+                                {sampleImage && (
+                                    <div style={{ marginTop: '8px', fontSize: '12px', color: '#2E7D32', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                        <span>🖼️ Đã đính kèm ảnh mẫu — AI sẽ tạo phiếu mới có cấu trúc tương tự.</span>
+                                        <button type="button" onClick={() => setSampleImage(null)} style={{ border: 'none', background: 'none', color: '#F44336', cursor: 'pointer', textDecoration: 'underline', fontWeight: 'bold' }}>Xóa ảnh</button>
+                                    </div>
+                                )}
+                                {samplePdf && (
+                                    <div style={{ marginTop: '8px', fontSize: '12px', color: '#C62828', background: '#FFEBEE', padding: '8px 12px', borderRadius: '8px', border: '1px solid #FFCDD2', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                                        <span>📄 <strong>{samplePdf.name}</strong> ({(samplePdf.size / 1024).toFixed(1)} KB) — AI sẽ phân tích tệp PDF này để soạn phiếu.</span>
+                                        <button type="button" onClick={() => setSamplePdf(null)} style={{ border: 'none', background: 'none', color: '#D32F2F', cursor: 'pointer', textDecoration: 'underline', fontWeight: 'bold' }}>Xóa PDF</button>
+                                    </div>
+                                )}
                             </div>
                         </div>
 

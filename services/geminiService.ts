@@ -615,11 +615,11 @@ CẤU TRÚC JSON BẮT BUỘC:
 
     const hasImage = fileParts && fileParts.length > 0;
     const imageInstruction = hasImage
-      ? `\nCÓ ẢNH MẪU ĐÍNH KÈM - Hãy phân tích ảnh mẫu kỹ lưỡng:
-- Xác định các DẠNG BÀI có trong ảnh (khoanh tròn, so sánh, điền chỗ trống, đọc hiểu...)
+      ? `\nCÓ TÀI LIỆU / ẢNH MẪU ĐÍNH KÈM - Hãy phân tích tài liệu mẫu kỹ lưỡng:
+- Xác định các DẠNG BÀI có trong tài liệu mẫu (khoanh tròn, so sánh, điền chỗ trống, đọc hiểu...)
 - Xác định ĐỘ KHÓ và PHONG CÁCH trình bày
-- Tạo phiếu MỚI HOÀN TOÀN nhưng CÓ CẤU TRÚC TƯƠNG TỰ ảnh mẫu
-- imagePrompt của mỗi câu mô tả hình ảnh BÀI TẬP (giống phong cách ảnh mẫu: nhân vật, đồ vật, số liệu cụ thể)`
+- Tạo phiếu MỚI HOÀN TOÀN nhưng CÓ CẤU TRÚC TƯƠNG TỰ tài liệu mẫu
+- imagePrompt của mỗi câu mô tả hình ảnh BÀI TẬP (giống phong cách tài liệu mẫu: nhân vật, đồ vật, số liệu cụ thể)`
       : '';
 
     const subjectHint = subject === 'Toán'
