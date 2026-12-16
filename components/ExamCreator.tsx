@@ -67,7 +67,11 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
     );
   };
   const [referenceFile, setReferenceFile] = useState<Attachment | null>(null);
+  const [referenceFileSize, setReferenceFileSize] = useState<number>(0);
+  const [pdfCloneMode, setPdfCloneMode] = useState<'similar' | 'variant'>('similar');
+  const [generationStatus, setGenerationStatus] = useState<string>('');
   const referenceFileInputRef = useRef<HTMLInputElement>(null);
+  const pdfReferenceInputRef = useRef<HTMLInputElement>(null);
 
   const [showImportModal, setShowImportModal] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -253,30 +257,57 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
     setEditingStrand(null);
   };
 
-  const handleReferenceFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const loadReferenceFile = (file: File, requirePdf = false) => {
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (requirePdf && !isPdf) {
+      alert('Vui lòng chọn tệp đề mẫu định dạng PDF (.pdf)!');
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      alert('Tệp quá lớn (tối đa 20MB). Vui lòng chọn tệp nhỏ hơn!');
+      return;
+    }
 
     const reader = new FileReader();
     reader.onloadend = () => {
-      const base64Data = (reader.result as string).split(',')[1];
+      const resultStr = reader.result as string;
+      const base64Data = resultStr?.includes(',') ? resultStr.split(',')[1] : resultStr;
+      if (!base64Data) return;
       setReferenceFile({
-        type: file.type.startsWith('image/') ? 'image' : 'file',
+        type: isPdf ? 'file' : (file.type.startsWith('image/') ? 'image' : 'file'),
         name: file.name,
         data: base64Data,
-        mimeType: file.type
+        mimeType: isPdf ? 'application/pdf' : (file.type || 'image/png')
       });
+      setReferenceFileSize(file.size);
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleReferenceFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) loadReferenceFile(file, false);
     if (referenceFileInputRef.current) referenceFileInputRef.current.value = '';
   };
 
+  const handlePdfReferenceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) loadReferenceFile(file, true);
+    if (pdfReferenceInputRef.current) pdfReferenceInputRef.current.value = '';
+  };
+
+  const isPdfReference = Boolean(
+    referenceFile &&
+    (referenceFile.mimeType === 'application/pdf' || referenceFile.name.toLowerCase().endsWith('.pdf'))
+  );
+
   const handleGenerate = async () => {
     if (stats.total === 0 && !referenceFile) {
-      alert("Vui lòng thiết lập số lượng câu hỏi trong ma trận HOẶC tải lên ảnh mẫu.");
+      alert("Vui lòng thiết lập số lượng câu hỏi trong ma trận HOẶC tải lên đề mẫu PDF / ảnh mẫu.");
       return;
     }
     setIsGenerating(true);
+    setGenerationStatus(isPdfReference ? 'Đang đọc tệp đề mẫu PDF...' : 'AI đang thiết kế đề thi...');
 
     const matrixReq = Object.entries(strandMatrix)
       .filter(([_, levels]) => Object.values(levels).some(l => l.mcq > 0 || l.essay > 0))
@@ -287,33 +318,53 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
         return `- Mạch [${s}]: ${details}`;
       }).join('\n');
 
+    const pdfSampleInstruction = isPdfReference
+      ? `
+    LƯU Ý ĐẶC BIỆT - TẠO ĐỀ TỪ ĐỀ MẪU PDF (${referenceFile?.name}):
+    - Chế độ: ${pdfCloneMode === 'variant'
+      ? 'TẠO MÃ ĐỀ TƯƠNG ĐƯƠNG (giữ nguyên thứ tự, dạng bài, số lượng câu hỏi và mức điểm từng câu giống hệt đề mẫu; chỉ thay đổi số liệu, phép tính, tình huống, hình vẽ và ngữ liệu đọc hiểu thành nội dung MỚI HOÀN TOÀN).'
+      : 'TẠO ĐỀ MỚI TƯƠNG TỰ ĐỀ MẪU (giữ nguyên cấu trúc phần Trắc nghiệm/Tự luận, số câu, dạng bài và độ khó tương đương đề mẫu; sáng tạo câu hỏi MỚI HOÀN TOÀN không trùng lặp nội dung cũ).'}
+    - Phân tích kỹ toàn bộ các trang có nội dung của tệp PDF mẫu (bỏ qua trang trắng nếu có):
+      1. Nếu người dùng KHÔNG thiết lập ma trận riêng, hãy giữ ĐÚNG số lượng câu Trắc nghiệm và Tự luận như trong đề mẫu.
+      2. Giữ nguyên số phương án lựa chọn mỗi câu trắc nghiệm theo đề mẫu (ví dụ 3 phương án A, B, C hoặc 4 phương án A, B, C, D) và giữ mức điểm mỗi câu trong nội dung nếu đề mẫu có ghi điểm (ví dụ "(0,5 điểm)", "(1 điểm)").
+      3. Bảo toàn đầy đủ các dạng bài đặc thù có trong đề mẫu: Đúng ghi Đ / sai ghi S, điền dấu >, <, =, điền số thích hợp vào chỗ chấm, tính giá trị biểu thức, đếm hình, nhận biết hình học, nhìn tranh viết phép tính...
+      4. Với các câu có hình vẽ minh họa / hình học / tranh đếm đồ vật trong đề mẫu: hãy tạo mã <svg>...</svg> đơn giản, rõ nét, đúng kiến thức (đổi hình/số lượng khác đề mẫu) đặt vào trường "image".
+      5. Nếu đề mẫu có bài đọc thầm / bài đọc hiểu (ví dụ môn Tiếng Việt, Tiếng Anh): BẮT BUỘC sáng tác một bài đọc hiểu MỚI hoàn toàn cùng thể loại, độ dài và độ khó phù hợp lớp ${config.grade} đặt vào trường "readingPassage", và tất cả câu hỏi đọc hiểu phải khai thác nội dung bài đọc mới này.
+      6. Có thể trả thêm trường "examHeader" mô phỏng tiêu đề đề thi phù hợp (ví dụ: ĐỀ KIỂM TRA CUỐI HỌC KỲ I - Môn ... Lớp ... - Thời gian: ... phút).`
+      : (referenceFile
+        ? '- LƯU Ý QUAN TRỌNG: Người dùng có cung cấp ảnh mẫu. Hãy tạo đề thi có CẤU TRÚC, DẠNG BÀI và ĐỘ KHÓ tương tự ảnh mẫu, nhưng nội dung câu hỏi phải MỚI HOÀN TOÀN.'
+        : '');
+
     const prompt = `Bạn là chuyên gia khảo thí Việt Nam. Hãy soạn đề thi mới hoàn toàn:
     - Môn: ${config.subject}, Lớp: ${config.grade}
-    - Chủ đề/Nội dung: ${config.topic || 'Kiến thức tổng hợp'}
-    ${referenceFile ? '- LƯU Ý QUAN TRỌNG: Người dùng có cung cấp ảnh mẫu. Hãy tạo đề thi có CẤU TRÚC, DẠNG BÀI và ĐỘ KHÓ tương tự ảnh mẫu, nhưng nội dung câu hỏi phải MỚI HOÀN TOÀN.' : ''}
+    - Chủ đề/Nội dung: ${config.topic || (isPdfReference ? 'Bám sát kiến thức và cấu trúc của đề mẫu PDF đính kèm' : 'Kiến thức tổng hợp')}
+    ${pdfSampleInstruction}
     - MA TRẬN YÊU CẦU:
-    ${matrixReq || '(Tự cân đối số lượng câu hỏi hợp lý theo ảnh mẫu hoặc chủ đề)'}
+    ${matrixReq || (isPdfReference ? '(Giữ đúng cấu trúc số câu Trắc nghiệm và Tự luận như trong đề mẫu PDF đính kèm)' : '(Tự cân đối số lượng câu hỏi hợp lý theo ảnh mẫu hoặc chủ đề)')}
     
     LƯU Ý RIÊNG CHO MÔN TIẾNG VIỆT/TIẾNG ANH:
-    - Nếu có mạch "Đọc" hoặc "Đọc hiểu", bạn PHẢI tự sáng tác hoặc trích dẫn một văn bản (truyện ngắn, bài thơ, đoạn văn) phù hợp với lứa tuổi lớp ${config.grade} vào trường "readingPassage".
+    - Nếu có mạch "Đọc" hoặc "Đọc hiểu" (hoặc đề mẫu có bài đọc), bạn PHẢI tự sáng tác hoặc trích dẫn một văn bản MỚI (truyện ngắn, bài thơ, đoạn văn) phù hợp với lứa tuổi lớp ${config.grade} vào trường "readingPassage".
     - Các câu hỏi thuộc mạch "Đọc" phải khai thác nội dung từ văn bản này.`;
 
     try {
       const fileParts: FilePart[] = [];
       if (referenceFile) {
-        if (referenceFile.mimeType === 'application/pdf' && referenceFile.data) {
+        if (isPdfReference && referenceFile.data) {
           try {
-            const images = await convertPdfToImages(referenceFile.data);
+            const images = await convertPdfToImages(referenceFile.data, 12);
             if (images.length > 0) {
+              setGenerationStatus(`Đang phân tích đề mẫu PDF (${images.length} trang) và soạn đề mới...`);
               images.forEach((img: any) => {
                 fileParts.push({ inlineData: img.inlineData });
               });
             } else {
-              fileParts.push({ inlineData: { data: referenceFile.data, mimeType: referenceFile.mimeType } });
+              setGenerationStatus('Đang gửi trực tiếp tệp PDF mẫu cho AI phân tích...');
+              fileParts.push({ inlineData: { data: referenceFile.data, mimeType: 'application/pdf' } });
             }
           } catch (e) {
             console.warn("PDF convert failed, sending raw PDF", e);
-            fileParts.push({ inlineData: { data: referenceFile.data!, mimeType: referenceFile.mimeType! } });
+            setGenerationStatus('Đang gửi trực tiếp tệp PDF mẫu cho AI phân tích...');
+            fileParts.push({ inlineData: { data: referenceFile.data!, mimeType: 'application/pdf' } });
           }
         } else if (referenceFile.data && referenceFile.mimeType) {
           fileParts.push({
@@ -391,7 +442,14 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
 
       setQuestions(validQuestions);
       setReadingPassage(typeof result.readingPassage === 'string' ? result.readingPassage : '');
-      if (!examHeader) setExamHeader(`ĐỀ KIỂM TRA ĐỊNH KỲ - MÔN ${config.subject.toUpperCase()} LỚP ${config.grade}\nThời gian làm bài: ${Math.max(validQuestions.length, stats.total) * 3} phút`);
+      const suggestedHeader = typeof result.examHeader === 'string' && result.examHeader.trim()
+        ? result.examHeader.trim()
+        : (typeof result.header === 'string' && result.header.trim() ? result.header.trim() : '');
+      if (suggestedHeader && (isPdfReference || !examHeader)) {
+        setExamHeader(suggestedHeader);
+      } else if (!examHeader) {
+        setExamHeader(`ĐỀ KIỂM TRA ĐỊNH KỲ - MÔN ${config.subject.toUpperCase()} LỚP ${config.grade}\nThời gian làm bài: ${Math.max(validQuestions.length, stats.total) * 3} phút`);
+      }
       setViewMode('config');
 
       if (typeof window !== 'undefined' && window.innerWidth < 1024) {
@@ -422,6 +480,7 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
       }
     } finally {
       setIsGenerating(false);
+      setGenerationStatus('');
     }
   };
 
@@ -1118,21 +1177,103 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
                 placeholder="Nhập chủ đề, nội dung chi tiết cần kiểm tra..."
                 className="w-full mt-1 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500 h-24 resize-none"
               />
-              <div className="mt-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Ảnh mẫu (Tùy chọn)</label>
-                <div className="flex items-center gap-2 mt-1">
-                  <button onClick={() => referenceFileInputRef.current?.click()} className="px-3 py-2 bg-white border border-indigo-200 text-indigo-600 rounded-xl text-[10px] font-bold hover:bg-indigo-50 transition-all flex items-center">
-                    <i className="fas fa-image mr-2"></i>{referenceFile ? 'Đổi ảnh khác' : 'Chọn ảnh mẫu'}
+              <div className="mt-3 p-3 bg-slate-50/80 rounded-2xl border border-slate-100 space-y-2.5">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+                  <i className="fas fa-file-pdf text-rose-500"></i>
+                  <span>Tạo đề từ đề mẫu PDF / Ảnh mẫu</span>
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => pdfReferenceInputRef.current?.click()}
+                    className={`flex-1 min-w-[130px] px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center justify-center border ${
+                      isPdfReference
+                        ? 'bg-rose-600 text-white border-rose-600 shadow-sm hover:bg-rose-700'
+                        : 'bg-rose-50 border-rose-200 text-rose-600 hover:bg-rose-100'
+                    }`}
+                  >
+                    <i className="fas fa-file-pdf mr-1.5"></i>
+                    {isPdfReference ? 'Đổi đề mẫu PDF' : 'Chọn đề mẫu PDF'}
                   </button>
-                  {referenceFile && (
-                    <div className="flex items-center gap-2 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-100">
-                      <span className="text-[10px] text-indigo-700 font-bold truncate max-w-[100px]">{referenceFile.name}</span>
-                      <button onClick={() => setReferenceFile(null)} className="text-rose-500 hover:text-rose-700"><i className="fas fa-times"></i></button>
-                    </div>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => referenceFileInputRef.current?.click()}
+                    className={`px-3 py-2 rounded-xl text-[10px] font-bold transition-all flex items-center justify-center border ${
+                      referenceFile && !isPdfReference
+                        ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                        : 'bg-white border-indigo-200 text-indigo-600 hover:bg-indigo-50'
+                    }`}
+                  >
+                    <i className="fas fa-image mr-1.5"></i>
+                    {referenceFile && !isPdfReference ? 'Đổi ảnh' : 'Ảnh mẫu'}
+                  </button>
+                  <input ref={pdfReferenceInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handlePdfReferenceChange} />
                   <input ref={referenceFileInputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={handleReferenceFileChange} />
                 </div>
-                <p className="text-[9px] text-slate-400 mt-1 italic">AI sẽ tạo đề mới có cấu trúc tương tự ảnh mẫu.</p>
+
+                {referenceFile && (
+                  <div className={`p-2.5 rounded-xl border space-y-2 ${isPdfReference ? 'bg-rose-50/70 border-rose-200' : 'bg-indigo-50 border-indigo-100'}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <i className={`fas ${isPdfReference ? 'fa-file-pdf text-rose-600' : 'fa-image text-indigo-600'} text-sm shrink-0`}></i>
+                        <div className="min-w-0">
+                          <div className={`text-[10px] font-black truncate ${isPdfReference ? 'text-rose-800' : 'text-indigo-800'}`}>{referenceFile.name}</div>
+                          {referenceFileSize > 0 && (
+                            <div className="text-[9px] text-slate-400 font-bold">
+                              {referenceFileSize >= 1024 * 1024
+                                ? `${(referenceFileSize / (1024 * 1024)).toFixed(2)} MB`
+                                : `${(referenceFileSize / 1024).toFixed(1)} KB`}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => { setReferenceFile(null); setReferenceFileSize(0); }}
+                        className="text-rose-500 hover:text-rose-700 px-1.5 py-1 rounded-lg hover:bg-white/80 transition-all text-xs shrink-0"
+                        title="Xóa tệp mẫu"
+                      >
+                        <i className="fas fa-times"></i>
+                      </button>
+                    </div>
+
+                    {isPdfReference && (
+                      <div className="pt-1 border-t border-rose-200/70 space-y-1.5">
+                        <div className="text-[9px] font-black text-rose-700 uppercase tracking-wider">Chế độ tạo đề từ PDF:</div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setPdfCloneMode('similar')}
+                            className={`px-2 py-1.5 rounded-lg text-[9px] font-black transition-all border ${
+                              pdfCloneMode === 'similar'
+                                ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                                : 'bg-white text-slate-600 border-rose-200 hover:bg-rose-50'
+                            }`}
+                          >
+                            Đề mới tương tự
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPdfCloneMode('variant')}
+                            className={`px-2 py-1.5 rounded-lg text-[9px] font-black transition-all border ${
+                              pdfCloneMode === 'variant'
+                                ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                                : 'bg-white text-slate-600 border-rose-200 hover:bg-rose-50'
+                            }`}
+                          >
+                            Đổi số tạo mã đề
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <p className="text-[9px] text-slate-400 italic leading-relaxed">
+                  {isPdfReference
+                    ? 'AI sẽ đọc đề mẫu PDF (cấu trúc trắc nghiệm/tự luận, thang điểm, hình vẽ, bài đọc hiểu) để tạo đề mới hoàn toàn mà không cần nhập ma trận.'
+                    : 'Tải đề mẫu PDF hoặc ảnh mẫu để AI tạo đề mới có cấu trúc và độ khó tương tự.'}
+                </p>
               </div>
             </div>
 
@@ -1189,9 +1330,9 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
               ))}
             </div>
 
-            <button onClick={handleGenerate} disabled={isGenerating || (stats.total === 0 && !referenceFile)} className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase shadow-xl hover:bg-indigo-700 transition-all active:scale-95 disabled:opacity-50">
-              {isGenerating ? <i className="fas fa-spinner fa-spin mr-2"></i> : <i className="fas fa-wand-magic-sparkles mr-2"></i>}
-              {isGenerating ? 'AI đang soạn đề...' : 'Bắt đầu tạo đề AI'}
+            <button onClick={handleGenerate} disabled={isGenerating || (stats.total === 0 && !referenceFile)} className={`w-full py-4 text-white rounded-2xl font-black text-[10px] uppercase shadow-xl transition-all active:scale-95 disabled:opacity-50 ${isPdfReference ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-700'}`}>
+              {isGenerating ? <i className="fas fa-spinner fa-spin mr-2"></i> : <i className={`fas ${isPdfReference ? 'fa-file-pdf' : 'fa-wand-magic-sparkles'} mr-2`}></i>}
+              {isGenerating ? (generationStatus || 'AI đang soạn đề...') : (isPdfReference ? 'Tạo đề mới từ PDF mẫu' : 'Bắt đầu tạo đề AI')}
             </button>
           </div>
         </div>
@@ -1242,6 +1383,9 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
             <button onClick={() => setShowHistory(true)} className="px-4 py-2 bg-slate-50 text-slate-600 rounded-xl text-[10px] font-black uppercase border border-slate-200 hover:bg-slate-100 transition-all">
               <i className="fas fa-clock-rotate-left mr-2"></i>Đề đã lưu
             </button>
+            <button onClick={() => pdfReferenceInputRef.current?.click()} className="px-4 py-2 bg-rose-50 text-rose-600 rounded-xl text-[10px] font-black uppercase border border-rose-200 hover:bg-rose-100 transition-all" title="Tải đề mẫu PDF để AI tạo đề mới tương tự">
+              <i className="fas fa-file-pdf mr-2"></i>Tạo từ PDF mẫu
+            </button>
             <button onClick={() => setShowImportModal(true)} className="px-4 py-2 bg-emerald-50 text-emerald-600 rounded-xl text-[10px] font-black uppercase border border-emerald-100 hover:bg-emerald-100 transition-all">
               <i className="fas fa-file-import mr-2"></i>Nhập đề cũ
             </button>
@@ -1269,8 +1413,10 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
         <div className="flex-1 lg:overflow-y-auto p-4 sm:p-8 custom-scrollbar">
           {isGenerating ? (
             <div className="min-h-[280px] h-full flex flex-col items-center justify-center space-y-4 animate-pulse">
-              <div className="w-16 h-16 bg-indigo-50 rounded-full flex items-center justify-center text-indigo-600 text-2xl"><i className="fas fa-brain"></i></div>
-              <p className="text-sm font-black uppercase text-slate-400 tracking-widest">AI đang thiết kế đề thi...</p>
+              <div className={`w-16 h-16 rounded-full flex items-center justify-center text-2xl ${isPdfReference ? 'bg-rose-50 text-rose-600' : 'bg-indigo-50 text-indigo-600'}`}>
+                <i className={`fas ${isPdfReference ? 'fa-file-pdf' : 'fa-brain'}`}></i>
+              </div>
+              <p className="text-sm font-black uppercase text-slate-400 tracking-widest text-center px-4">{generationStatus || 'AI đang thiết kế đề thi...'}</p>
             </div>
           ) : viewMode === 'matrix' ? (
             <div className="space-y-6 animate-in fade-in zoom-in-95 overflow-x-auto">
@@ -1524,12 +1670,18 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
                   </button>
                 </>
               ) : (
-                <div className="h-[400px] flex flex-col items-center justify-center text-center opacity-20">
-                  <i className="fas fa-magic text-6xl text-slate-300 mb-6"></i>
-                  <p className="text-sm font-black uppercase tracking-[0.4em] text-slate-400">Thiết lập ma trận hoặc nhập đề cũ để bắt đầu</p>
-                  <button onClick={addQuestion} className="mt-4 px-4 py-2 bg-slate-100 rounded-xl text-xs font-bold hover:bg-slate-200 pointer-events-auto">
-                    Hoặc tạo thủ công
-                  </button>
+                <div className="h-[400px] flex flex-col items-center justify-center text-center">
+                  <i className="fas fa-magic text-6xl text-slate-200 mb-6"></i>
+                  <p className="text-sm font-black uppercase tracking-[0.25em] text-slate-300 max-w-md">Thiết lập ma trận, tải đề mẫu PDF hoặc nhập đề cũ để bắt đầu</p>
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                    <button type="button" onClick={() => pdfReferenceInputRef.current?.click()} className="px-4 py-2.5 bg-rose-50 text-rose-600 border border-rose-200 rounded-xl text-xs font-black hover:bg-rose-100 transition-all flex items-center gap-2">
+                      <i className="fas fa-file-pdf"></i>
+                      <span>Tạo đề từ đề mẫu PDF</span>
+                    </button>
+                    <button type="button" onClick={addQuestion} className="px-4 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-200 transition-all">
+                      Hoặc tạo thủ công
+                    </button>
+                  </div>
                 </div>
               )
               }

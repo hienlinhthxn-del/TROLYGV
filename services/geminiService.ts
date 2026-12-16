@@ -476,7 +476,8 @@ CẤU TRÚC JSON BẮT BUỘC:
       "explanation": "Giải thích"
     }
   ],
-  "readingPassage": "Văn bản đọc hiểu (nếu có)"
+  "readingPassage": "Văn bản đọc hiểu (nếu có)",
+  "examHeader": "Tiêu đề đề thi (tùy chọn, ví dụ: ĐỀ KIỂM TRA CUỐI HỌC KỲ I - MÔN ...)"
 }`;
 
     const normalizeExamParsed = (raw: any): any => {
