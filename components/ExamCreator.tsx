@@ -68,7 +68,7 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
   };
   const [referenceFile, setReferenceFile] = useState<Attachment | null>(null);
   const [referenceFileSize, setReferenceFileSize] = useState<number>(0);
-  const [pdfCloneMode, setPdfCloneMode] = useState<'similar' | 'variant'>('similar');
+  const [pdfCloneMode, setPdfCloneMode] = useState<'similar' | 'variant'>('variant');
   const [autoGenerateImages, setAutoGenerateImages] = useState<boolean>(true);
   const [isGeneratingImages, setIsGeneratingImages] = useState<boolean>(false);
   const [imageGenProgress, setImageGenProgress] = useState<{ current: number; total: number }>({ current: 0, total: 0 });
@@ -82,7 +82,13 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
     String(text ?? '').trim().replace(/^(?:[A-Fa-f]\s*[.):\-]\s*)+/, '').trim();
 
   const stripQuestionPrefix = (text: string): string =>
-    String(text ?? '').trim().replace(/^(?:(?:Câu|Bài)\s*\d+\s*[:.]\s*)+/i, '').trim();
+    String(text ?? '')
+      .trim()
+      .replace(/^(?:(?:Câu|Bài)\s*\d+\s*[:.]\s*)+/i, '')
+      .replace(/\$\s*\\(?:square|Box|framebox)\s*\$/g, '☐')
+      .replace(/\\(?:square|Box)\b/g, '☐')
+      .replace(/\[\s*\]/g, '☐')
+      .trim();
 
   const questionMentionsVisual = (q: ExamQuestion): boolean => {
     const c = String(q.content || '').toLowerCase();
@@ -427,7 +433,7 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
       ? `
     LƯU Ý ĐẶC BIỆT - TẠO ĐỀ TỪ ĐỀ MẪU PDF (${referenceFile?.name}):
     - Chế độ: ${pdfCloneMode === 'variant'
-      ? 'TẠO MÃ ĐỀ TƯƠNG ĐƯƠNG (giữ nguyên thứ tự, dạng bài, số lượng câu hỏi và mức điểm từng câu giống hệt đề mẫu; chỉ thay đổi số liệu, phép tính, tình huống, hình vẽ và ngữ liệu đọc hiểu thành nội dung MỚI HOÀN TOÀN).'
+      ? 'GIỮ NGUYÊN FORM ĐỀ MẪU, CHỈ ĐỔI SỐ (BẮT BUỘC giữ nguyên 100% bố cục, câu dẫn, thứ tự câu, số lượng ý nhỏ, dạng bài, trắc nghiệm/tự luận và mức điểm giống hệt đề mẫu; CHỈ thay đổi các con số, phép tính, dãy số, hình vẽ/số lượng vật tương ứng để tạo đề mới cùng form chuẩn không cần chỉnh sửa).'
       : 'TẠO ĐỀ MỚI TƯƠNG TỰ ĐỀ MẪU (giữ nguyên cấu trúc phần Trắc nghiệm/Tự luận, số câu, dạng bài và độ khó tương đương đề mẫu; sáng tạo câu hỏi MỚI HOÀN TOÀN không trùng lặp nội dung cũ).'}
     - Phân tích kỹ toàn bộ các trang có nội dung của tệp PDF mẫu (bỏ qua trang trắng nếu có):
       1. Nếu người dùng KHÔNG thiết lập ma trận riêng, hãy giữ ĐÚNG số lượng câu Trắc nghiệm và Tự luận như trong đề mẫu.
@@ -436,7 +442,8 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
          - PHÂN BIỆT CHÍNH XÁC TRẮC NGHIỆM VÀ TỰ LUẬN THEO ĐỀ MẪU:
            * Câu nào trong đề mẫu CÓ các đáp án A, B, C (hoặc A, B, C, D) -> đặt "type": "Trắc nghiệm", giữ đúng số phương án như mẫu và KHÔNG ghi lặp chữ "A.", "B.", "C." trong nội dung phương án.
            * Câu nào trong đề mẫu KHÔNG CÓ A, B, C (như Đúng ghi Đ/sai ghi S vào ô trống, Nối phép tính với kết quả, Điền dấu + hay -, Tính, Nhìn tranh viết phép tính, Số?) -> BẮT BUỘC đặt "type": "Tự luận" và "options": [] (TUYỆT ĐỐI KHÔNG tự ý thêm phương án A, B, C).
-      3. Bảo toàn đầy đủ các dạng bài đặc thù có trong đề mẫu: Đúng ghi Đ / sai ghi S (dùng ký hiệu ☐ cho ô trống), điền dấu >, <, =, điền dấu + hay -, điền số thích hợp vào chỗ chấm, tính giá trị biểu thức, nối phép tính với kết quả, đếm hình, nhận biết hình khối, nhìn tranh viết phép tính...
+      3. Bảo toàn đầy đủ các dạng bài đặc thù có trong đề mẫu: Đúng ghi Đ / sai ghi S, điền dấu >, <, =, điền dấu + hay -, điền số thích hợp vào chỗ chấm, tính giá trị biểu thức, nối phép tính với kết quả, đếm hình, nhận biết hình khối, nhìn tranh viết phép tính...
+         - KÝ HIỆU Ô VUÔNG TRỐNG: BẮT BUỘC dùng trực tiếp ký tự Unicode ☐ (ví dụ: "4 > 7 ☐     5 < 8 ☐" hoặc "7 ☐ 2 = 5     4 ☐ 3 = 7"). TUYỆT ĐỐI KHÔNG dùng cú pháp LaTeX như $\\square$ hay \\square hay [ ].
       4. HÌNH ẢNH MINH HỌA GIỐNG ĐỀ MẪU (BẮT BUỘC - KHÔNG ĐƯỢC BỎ TRỐNG):
          - Kiểm tra TỪNG CÂU trong đề mẫu: câu nào có hình vẽ / sơ đồ / câu nối / hình học / tranh đếm đồ vật thì câu tương ứng trong đề mới BẮT BUỘC PHẢI CÓ MÃ <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180" width="460" height="180">...</svg> hoàn chỉnh, rõ nét, có màu sắc tươi sáng trực tiếp trong trường "image":
            * Dạng NỐI phép tính với kết quả: vẽ <svg> gồm cột trái là các hình chữ nhật chứa phép tính (đặt x=40) và cột phải là các hình tròn chứa kết quả (đặt x=340) đối diện nhau (nên đảo thứ tự kết quả ở cột phải), TUYỆT ĐỐI KHÔNG VẼ ĐƯỜNG NỐI SẴN giữa hai cột để học sinh tự nối!
@@ -1375,6 +1382,17 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
                         <div className="grid grid-cols-2 gap-1.5">
                           <button
                             type="button"
+                            onClick={() => setPdfCloneMode('variant')}
+                            className={`px-2 py-1.5 rounded-lg text-[9px] font-black transition-all border ${
+                              pdfCloneMode === 'variant'
+                                ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                                : 'bg-white text-slate-600 border-rose-200 hover:bg-rose-50'
+                            }`}
+                          >
+                            Đúng form, chỉ đổi số
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => setPdfCloneMode('similar')}
                             className={`px-2 py-1.5 rounded-lg text-[9px] font-black transition-all border ${
                               pdfCloneMode === 'similar'
@@ -1383,17 +1401,6 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
                             }`}
                           >
                             Đề mới tương tự
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPdfCloneMode('variant')}
-                            className={`px-2 py-1.5 rounded-lg text-[9px] font-black transition-all border ${
-                              pdfCloneMode === 'variant'
-                                ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
-                                : 'bg-white text-slate-600 border-rose-200 hover:bg-rose-50'
-                            }`}
-                          >
-                            Đổi số tạo mã đề
                           </button>
                         </div>
                       </div>

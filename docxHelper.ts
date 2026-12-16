@@ -304,35 +304,44 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
         const qContent = qContentRaw
             .trim()
             .replace(/^(?:(?:Câu|Bài)\s*\d+\s*[:.]\s*)+/i, '')
+            .replace(/\$\s*\\(?:square|Box|framebox)\s*\$/g, '☐')
+            .replace(/\\(?:square|Box)\b/g, '☐')
             .replace(/\[\s*\]/g, '☐')
             .trim();
         const qImage = q.imageUrl || q.image || "";
+
+        // Hàm tách ký tự ô vuông ☐ để phóng to ô vuông cho học sinh dễ viết Đ, S, +, -
+        const buildTextRunsWithBoxes = (text: string, isBold = false) => {
+            const parts = text.split(/(☐)/g).filter(Boolean);
+            return parts.map(part =>
+                part === '☐'
+                    ? createTextRun({
+                        text: ' ☐ ',
+                        bold: false,
+                        size: (fontSize + 7) * 2,
+                        font: 'Segoe UI Symbol'
+                    })
+                    : createTextRun({
+                        text: part,
+                        bold: isBold,
+                        size: fontSize * 2,
+                        font
+                    })
+            );
+        };
 
         // Tiêu đề câu hỏi (hỗ trợ nhiều dòng: dòng đầu in đậm, các dòng biểu thức bên dưới trình bày rõ ràng)
         const contentLines = qContent.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         const firstLine = contentLines[0] || qContent;
         children.push(new Paragraph({
-            children: [
-                createTextRun({
-                    text: `Câu ${i + 1}: ${firstLine}`,
-                    bold: true,
-                    size: fontSize * 2,
-                    font
-                })
-            ],
+            children: buildTextRunsWithBoxes(`Câu ${i + 1}: ${firstLine}`, true),
             spacing: { before: 160, after: contentLines.length > 1 ? 60 : 80 }
         }));
 
         if (contentLines.length > 1) {
             contentLines.slice(1).forEach((subLine, sIdx) => {
                 children.push(new Paragraph({
-                    children: [
-                        createTextRun({
-                            text: subLine,
-                            size: fontSize * 2,
-                            font
-                        })
-                    ],
+                    children: buildTextRunsWithBoxes(subLine, false),
                     indent: { left: 360 },
                     spacing: { after: sIdx === contentLines.length - 2 ? 80 : 40 }
                 }));
