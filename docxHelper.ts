@@ -382,9 +382,14 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
                 }));
             } else {
                 // MCQ layout (2 columns)
+                const cleanOptionText = (val: any) =>
+                    String(typeof val === 'string' ? val : (val?.text ?? val ?? ''))
+                        .trim()
+                        .replace(/^(?:[A-Fa-f]\s*[.):\-]\s*)+/, '')
+                        .trim();
+
                 for (let j = 0; j < effectiveOptions.length; j += 2) {
-                    const opt1 = effectiveOptions[j];
-                    const opt1Text = typeof opt1 === 'string' ? opt1 : (opt1?.text ?? String(opt1 ?? ''));
+                    const opt1Text = cleanOptionText(effectiveOptions[j]);
 
                     const rowChildren = [
                         createTextRun({
@@ -395,8 +400,7 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
                     ];
 
                     if (j + 1 < effectiveOptions.length) {
-                        const opt2 = effectiveOptions[j + 1];
-                        const opt2Text = typeof opt2 === 'string' ? opt2 : (opt2?.text ?? String(opt2 ?? ''));
+                        const opt2Text = cleanOptionText(effectiveOptions[j + 1]);
                         rowChildren.push(createTextRun({
                             text: `\t${String.fromCharCode(65 + j + 1)}. ${opt2Text}`,
                             size: fontSize * 2,

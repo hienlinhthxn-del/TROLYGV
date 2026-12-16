@@ -520,13 +520,14 @@ CẤU TRÚC JSON BẮT BUỘC:
           const contentVal = q?.content ?? q?.question ?? q?.text ?? q?.prompt ?? q?.cauHoi ?? q?.cau_hoi ?? '';
           const contentStr = typeof contentVal === 'string' ? contentVal : JSON.stringify(contentVal ?? '');
 
+          const stripOptLabel = (val: string) => val.trim().replace(/^(?:[A-Fa-f]\s*[.):\-]\s*)+/, '').trim();
           const normOpts = !isEssay && rawOpts.length > 0
             ? rawOpts.map((opt: any) => {
                 if (typeof opt === 'string' || typeof opt === 'number') {
-                  return { text: String(opt), image: '' };
+                  return { text: stripOptLabel(String(opt)), image: '' };
                 }
                 return {
-                  text: String(opt?.text ?? opt?.content ?? opt?.label ?? opt?.value ?? ''),
+                  text: stripOptLabel(String(opt?.text ?? opt?.content ?? opt?.label ?? opt?.value ?? '')),
                   image: String(opt?.image ?? opt?.svg ?? ''),
                   ...(Array.isArray(opt?.bbox) && opt.bbox.length === 4 ? { bbox: opt.bbox.map(Number) } : {}),
                   ...(typeof opt?.has_image === 'boolean' ? { has_image: opt.has_image } : {})
@@ -731,7 +732,10 @@ CHỈ XUẤT JSON THUẦN TÚY.`;
           imagePrompt: q.imagePrompt ?? q.image ?? '',
           imageUrl: q.imageUrl,
           options: Array.isArray(q.options)
-            ? q.options.map((o: any) => typeof o === 'string' ? o : (o?.text ?? JSON.stringify(o)))
+            ? q.options.map((o: any) => {
+                const rawOpt = typeof o === 'string' ? o : (o?.text ?? JSON.stringify(o));
+                return String(rawOpt).trim().replace(/^(?:[A-Fa-f]\s*[.):\-]\s*)+/, '').trim();
+              })
             : [],
           answer: typeof q.answer === 'string' ? q.answer : (q.answer?.text ?? String(q.answer ?? '')),
           numbers: q.numbers,

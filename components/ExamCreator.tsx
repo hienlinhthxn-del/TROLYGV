@@ -78,6 +78,9 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
   const referenceFileInputRef = useRef<HTMLInputElement>(null);
   const pdfReferenceInputRef = useRef<HTMLInputElement>(null);
 
+  const stripOptionPrefix = (text: string): string =>
+    String(text ?? '').trim().replace(/^(?:[A-Fa-f]\s*[.):\-]\s*)+/, '').trim();
+
   const isRenderableVisual = (img?: string): boolean => {
     if (!img || typeof img !== 'string') return false;
     const t = img.trim();
@@ -506,10 +509,10 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
         const normalizedOptions = (!isEssay && Array.isArray(rawOptions) && rawOptions.length > 0)
           ? rawOptions.map((opt: any) => {
               if (typeof opt === 'string' || typeof opt === 'number') {
-                return { text: String(opt), image: '' };
+                return { text: stripOptionPrefix(String(opt)), image: '' };
               }
               return {
-                text: String(opt?.text ?? opt?.content ?? opt?.label ?? opt?.value ?? ''),
+                text: stripOptionPrefix(String(opt?.text ?? opt?.content ?? opt?.label ?? opt?.value ?? '')),
                 image: String(opt?.image ?? '')
               };
             })
@@ -858,7 +861,7 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
         text += `Câu ${i + 1}: ${q.content}\n`;
         if (q.image) text += `[HÌNH ẢNH: ${q.image.substring(0, 100)}...]\n`;
         q.options?.forEach((o, j) => {
-          const optText = typeof o === 'string' ? o : (o?.text || '');
+          const optText = stripOptionPrefix(typeof o === 'string' ? o : (o?.text || ''));
           text += `${String.fromCharCode(65 + j)}. ${optText}\n`;
         });
         text += "\n";
@@ -1741,7 +1744,8 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
                         {q.options && q.options.length > 0 && (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             {q.options.map((opt, i) => {
-                              const optText = typeof opt === 'string' ? opt : opt.text;
+                              const rawOptText = typeof opt === 'string' ? opt : opt.text;
+                              const optText = editingId === q.id ? rawOptText : stripOptionPrefix(rawOptText);
                               const optImg = typeof opt === 'string' ? '' : opt.image;
                               return (
                                 <div key={i} className={`p-4 rounded-3xl border bg-white border-slate-100 flex flex-col space-y-3 transition-all ${editingId === q.id ? 'border-indigo-200 shadow-md ring-1 ring-indigo-50' : ''}`}>
