@@ -308,18 +308,36 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
             .trim();
         const qImage = q.imageUrl || q.image || "";
 
-        // Tiêu đề câu hỏi
+        // Tiêu đề câu hỏi (hỗ trợ nhiều dòng: dòng đầu in đậm, các dòng biểu thức bên dưới trình bày rõ ràng)
+        const contentLines = qContent.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const firstLine = contentLines[0] || qContent;
         children.push(new Paragraph({
             children: [
                 createTextRun({
-                    text: `Câu ${i + 1}: ${qContent}`,
+                    text: `Câu ${i + 1}: ${firstLine}`,
                     bold: true,
                     size: fontSize * 2,
                     font
                 })
             ],
-            spacing: { before: 160, after: 80 }
+            spacing: { before: 160, after: contentLines.length > 1 ? 60 : 80 }
         }));
+
+        if (contentLines.length > 1) {
+            contentLines.slice(1).forEach((subLine, sIdx) => {
+                children.push(new Paragraph({
+                    children: [
+                        createTextRun({
+                            text: subLine,
+                            size: fontSize * 2,
+                            font
+                        })
+                    ],
+                    indent: { left: 360 },
+                    spacing: { after: sIdx === contentLines.length - 2 ? 80 : 40 }
+                }));
+            });
+        }
 
         // Hình ảnh minh họa (nếu có: hỗ trợ cả URL/DataURL và mã SVG hình học)
         if (!skipImages && qImage && qImage !== 'error' && typeof qImage === 'string') {

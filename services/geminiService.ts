@@ -464,14 +464,11 @@ CẤU TRÚC JSON BẮT BUỘC:
     {
       "type": "Trắc nghiệm" hoặc "Tự luận",
       "level": "Nhận biết" hoặc "Thông hiểu" hoặc "Vận dụng" hoặc "Vận dụng cao",
-      "content": "Nội dung câu hỏi",
-      "image": "Mã <svg>...</svg> nếu là hình học/sơ đồ đơn giản, hoặc để trống nếu dùng imagePrompt",
-      "imagePrompt": "Mô tả tiếng Anh chi tiết để AI vẽ tranh minh họa nếu câu hỏi cần tranh vẽ (để trống nếu không cần hình hoặc đã có <svg>)",
+      "content": "Nội dung đầy đủ câu hỏi (gồm cả phép tính/biểu thức nếu có)",
+      "image": "Mã <svg>...</svg> nếu là hình học/sơ đồ/câu nối/tranh minh họa, hoặc để trống",
+      "imagePrompt": "Mô tả tiếng Anh chi tiết để AI vẽ tranh minh họa nếu cần (để trống nếu không cần)",
       "options": [
-        {"text": "Đáp án A", "image": ""},
-        {"text": "Đáp án B", "image": ""},
-        {"text": "Đáp án C", "image": ""},
-        {"text": "Đáp án D", "image": ""}
+        {"text": "Chỉ ghi nội dung đáp án, KHÔNG ghi A./B./C.; để mảng rỗng [] nếu là Tự luận", "image": ""}
       ],
       "answer": "Đáp án đúng",
       "explanation": "Giải thích"
