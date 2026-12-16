@@ -444,40 +444,25 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
 
     const pdfSampleInstruction = isPdfReference
       ? `
-    LỆNH TỐI CAO - TẠO ĐỀ MỚI ĐÚNG 100% FORM ĐỀ MẪU PDF (${referenceFile?.name}):
-    Áp dụng cho MỌI đề thi bất kỳ người dùng tải lên (Toán, Tiếng Việt, Tiếng Anh, TNXH, Khoa học...):
-
-    1. TỰ ĐỘNG NHẬN DIỆN ĐÚNG MÔN HỌC & LỚP TỪ ĐỀ MẪU:
-       - Chỉ tạo 100% câu hỏi đúng môn học của đề mẫu PDF (tuyệt đối không trộn môn khác). Trả về "detectedSubject" và "examHeader" khớp đề mẫu.
-       - Chế độ: ${pdfCloneMode === 'variant'
-         ? 'SAO CHÉP CHÍNH XÁC 100% FORM TỪNG CÂU CỦA ĐỀ MẪU, CHỈ ĐỔI SỐ LIỆU / NỘI DUNG TƯƠNG ĐƯƠNG (giữ nguyên đúng số câu, thứ tự câu, câu dẫn, dạng trắc nghiệm/tự luận, số phương án, số ý nhỏ và kiểu hình vẽ giống hệt đề mẫu).'
-         : 'GIỮ ĐÚNG CẤU TRÚC & DẠNG BÀI TỪNG CÂU CỦA ĐỀ MẪU, sáng tạo nội dung mới tương đương về độ khó.'}
-
-    2. KHỚP 1-1 TỪNG CÂU — TUYỆT ĐỐI KHÔNG BỎ SÓT DỮ KIỆN HAY PHƯƠNG ÁN:
-       - Đề mẫu có N câu -> BẮT BUỘC trả về ĐÚNG N CÂU theo đúng thứ tự Câu 1..N (nếu không nhập ma trận riêng).
-       - KHÔNG ghi lặp "Câu 1:", "Bài 1:" ở đầu "content" và KHÔNG ghi lặp "A.", "B.", "C." trong "options".
-       - MỌI câu có biểu thức/phép tính/chỗ chấm trong đề mẫu (như "7 ..... 5", "3 + .... = 6", "5 + 1 - .... = 7 - 2", "Tính: ...") -> BẮT BUỘC ghi ĐẦY ĐỦ biểu thức (đã đổi số) ngay trong "content", TUYỆT ĐỐI KHÔNG chỉ ghi mỗi tiêu đề "Số?" hay "Điền dấu thích hợp vào chỗ chấm:".
-       - Câu nào trong đề mẫu CÓ các phương án A, B, C (hoặc A, B, C, D) -> BẮT BUỘC đặt "type": "Trắc nghiệm" và trả về ĐỦ các phương án trong "options" (đáp án đúng phải khớp chính xác 1 phương án).
-       - Câu nào trong đề mẫu KHÔNG có A, B, C -> BẮT BUỘC đặt "type": "Tự luận" và "options": [].
-       - Ký hiệu ô trống điền Đ/S hoặc dấu +, -, >, <, =: dùng trực tiếp ký tự Unicode ☐ (TUYỆT ĐỐI KHÔNG dùng LaTeX $\\square$ hay [ ]).
-
-    3. TỰ KIỂM TRA TOÁN HỌC & LOGIC 100% TRƯỚC KHI XUẤT JSON:
-       - Câu NỐI phép tính với kết quả: MỌI phép tính ở cột trái PHẢI có ĐÚNG kết quả tương ứng nằm ở cột phải (tuyệt đối không để phép tính không có kết quả để nối!). Không lặp lại danh sách phép tính/số ra "content" vì đã nằm trong hình <svg>.
-       - Câu SẮP XẾP N số vào hình tròn/ô trống: số hình tròn trong <svg> PHẢI BẰNG ĐÚNG N (ví dụ 5 số -> vẽ đúng 5 hình tròn).
-       - Câu ĐỌC HIỂU / TIẾNG VIỆT:
-         * Viết bài đọc MỚI ở đầu JSON ("readingPassage") TRƯỚC "questions". Mọi câu hỏi đọc hiểu & Đúng/Sai phải bám sát 100% bài đọc mới; câu Đúng/Sai bắt buộc có 1 ý Đúng rõ ràng và 1 ý Sai rõ ràng kèm ☐.
-         * Câu điền vần: chọn 2 từ tiếng Việt phổ thông có nghĩa 100% (ưu tiên không dấu thanh), dùng "......." thay đúng phần vần (không dùng ☐).
-         * Câu sắp xếp từ: viết câu hoàn chỉnh vào "answer" trước, rồi tách bằng "/" và xáo trộn sang "content" giữ nguyên 100% từng từ.
-
-    4. VẼ HÌNH <svg> ĐÚNG FORM ĐỀ MẪU CHO MỌI CÂU CÓ HÌNH (KHÔNG BAO GIỜ BỎ TRỐNG HOẶC VẼ SAI FORM):
-       - Chỉ vẽ <svg> cho câu THỰC SỰ có hình trong đề mẫu; câu chỉ có chữ để "image": "".
-       - Mọi <svg> BẮT BUỘC có xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 180" width="480" height="180" và căn toàn bộ hình + chữ nằm gọn trong vùng an toàn x=15..465, y=15..165 (TUYỆT ĐỐI không để chữ/hình bị cắt mép).
-       - HÌNH ĐẾM TAM GIÁC / HÌNH VUÔNG / HÌNH CHỮ NHẬT: Vẽ ĐÚNG 1 hình ghép chia bởi các đoạn thẳng bên trong giống form đề mẫu (KHÔNG ghi chữ "tam giác"/"hình chữ nhật" lên hình, KHÔNG vẽ tách rời thành nhiều hình lẻ). Đếm chính xác số hình thực tế trong SVG khớp 100% với "answer".
-       - HÌNH NHẬN BIẾT ĐỒ VẬT / HÌNH KHỐI (A, B, C, D): Vẽ ĐỦ tất cả 4 đồ vật 3D rõ nét (ví dụ hộp sữa, hộp quà có nơ, khối rubik lưới 3x3 ô màu, tủ lạnh 2 cánh / lon nước trụ...) dàn đều tại x=60, 180, 300, 420 với nhãn A, B, C, D căn giữa dưới mỗi hình — KHÔNG chỉ vẽ ô xám ghi chữ và KHÔNG để hình D bị tràn khung!
-       - HÌNH CÂU NỐI (2 CỘT): Cột trái (x=60) hình chữ nhật chứa phép tính, cột phải (x=340) hình tròn chứa ĐÚNG kết quả tương ứng (đảo thứ tự), TUYỆT ĐỐI KHÔNG vẽ đường nối sẵn.
-       - HÌNH SẮP XẾP SỐ: Vẽ ĐÚNG N hình tròn (bằng số lượng các số cần sắp xếp) nối nhau bằng đoạn thẳng ngang.
-       - HÌNH TRANH VIẾT PHÉP TÍNH: TUYỆT ĐỐI KHÔNG chỉ ghi chữ "(Có 5 con bò)"! Bắt buộc vẽ tranh minh họa rõ ràng chia 2 nhóm (nhóm trái + nhóm phải đúng 100% số lượng khớp phép tính cộng/trừ) ở phần trên (y: 10..115) VÀ vẽ 5 ô vuông trống nối liền nhau ở phần dưới (y: 130..170) trên nền trắng ngoài khung tranh.
-       - Toàn bộ nội dung và "explanation" viết 100% bằng TIẾNG VIỆT (trừ môn Tiếng Anh).`
+    TẠO ĐỀ MỚI CÙNG FORM ĐỀ MẪU PDF (${referenceFile?.name}):
+    1. ĐÚNG MÔN & ĐÚNG SỐ CÂU: Tự nhận diện đúng môn học từ đề mẫu (trả về "detectedSubject", "examHeader"), tuyệt đối không trộn môn khác. Giữ đúng tổng số câu (N câu), đúng thứ tự Câu 1..N, đúng loại Trắc nghiệm (giữ đủ số phương án A/B/C/D) hoặc Tự luận ("options": []).
+    2. BẮT BUỘC ĐỔI MỚI SỐ LIỆU / NỘI DUNG — CẤM CHÉP LẠI ĐỀ CŨ:
+       - ${pdfCloneMode === 'variant'
+         ? 'Giữ nguyên cấu trúc và câu dẫn từng câu giống đề mẫu, NHƯNG BẮT BUỘC THAY ĐỔI TOÀN BỘ con số, phép tính, dãy số, từ ngữ và bài đọc thành nội dung MỚI 100% (tuyệt đối không để trùng phép tính hay số cũ của đề mẫu!).'
+         : 'Giữ đúng cấu trúc và mức độ từng câu như đề mẫu, sáng tạo câu hỏi và nội dung MỚI 100%.'}
+       - Ghi ĐẦY ĐỦ biểu thức/phép tính mới vào "content" (không bỏ sót biểu thức ở các câu Điền dấu, Tính, Số?).
+       - Không ghi lặp "Câu 1:", "Bài 1:" ở đầu "content" và không ghi lặp "A.", "B.", "C." trong "options".
+       - Ô vuông trống điền Đ/S hoặc dấu +, -, >, <, =: dùng trực tiếp ký tự ☐ (cấm dùng LaTeX $\\square$ hay [ ]).
+    3. KIỂM TRA CHÍNH XÁC:
+       - Câu NỐI: mọi phép tính cột trái PHẢI có đúng kết quả ở cột phải (đảo thứ tự, không vẽ đường nối sẵn, không lặp danh sách số trong "content").
+       - Câu ĐỌC HIỂU / TIẾNG VIỆT: viết bài đọc MỚI ở "readingPassage" ĐẦU JSON trước "questions". Mọi câu hỏi đọc hiểu & Đúng/Sai (1 ý Đúng rõ + 1 ý Sai rõ kèm ☐) bám sát 100% bài đọc mới; câu điền vần dùng 2 từ tiếng Việt có nghĩa 100% (dấu chấm "......."); câu sắp xếp từ khớp 100% từng từ với "answer".
+    4. HÌNH VẼ <svg> GỌN NHẸ, ĐÚNG FORM (chỉ vẽ cho câu thực sự có hình trong đề mẫu; câu chỉ có chữ để "image": ""):
+       - Dùng <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 160" width="460" height="160"> gọn nhẹ (tối đa 12-15 thẻ đơn giản để JSON không bị dài), hình và chữ nằm gọn trong x=15..445, y=15..145.
+       - Đếm hình: vẽ 1 khung hình chia vạch bên trong giống mẫu (không ghi chữ tên hình lên hình), đếm đúng khớp "answer".
+       - 4 đồ vật A/B/C/D: dàn đều 4 hình tại x=60, 175, 290, 405 có nhãn A, B, C, D bên dưới.
+       - Sắp xếp N số: vẽ đúng N hình tròn nối nhau.
+       - Tranh viết phép tính: vẽ 2 nhóm vật rõ ràng (đúng số lượng khớp phép tính mới) ở trên (y: 10..105) + 5 ô vuông trống nối liền nhau ở dưới (y: 120..152).
+       - Toàn bộ đề và "explanation" viết 100% bằng TIẾNG VIỆT (trừ môn Tiếng Anh).`
       : (referenceFile
         ? `- LƯU Ý QUAN TRỌNG: Người dùng có cung cấp ảnh mẫu. Hãy tạo đề thi có CẤU TRÚC, DẠNG BÀI, HÌNH ẢNH và ĐỘ KHÓ tương tự ảnh mẫu, đúng môn học trong ảnh mẫu, nhưng nội dung câu hỏi phải MỚI HOÀN TOÀN.
     - Câu nào có hình học/sơ đồ: tạo mã <svg xmlns="http://www.w3.org/2000/svg" ...>...</svg> rõ nét vào trường "image".
@@ -502,65 +487,30 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
       if (referenceFile) {
         if (isPdfReference && referenceFile.data) {
           try {
-            const images = await convertPdfToImages(referenceFile.data, 12);
+            const images = await convertPdfToImages(referenceFile.data, 10);
             if (images.length > 0) {
-              setGenerationStatus(`Bước 1/2: Đang đọc và phân tích đề mẫu PDF (${images.length} trang)...`);
+              setGenerationStatus(`Đang đọc đề mẫu PDF (${images.length} trang) và tạo đề mới cùng form...`);
               images.forEach((img: any) => {
                 fileParts.push({ inlineData: img.inlineData });
               });
             } else {
-              setGenerationStatus('Bước 1/2: Đang gửi trực tiếp tệp PDF mẫu cho AI phân tích...');
+              setGenerationStatus('Đang gửi tệp PDF mẫu cho AI tạo đề mới...');
               fileParts.push({ inlineData: { data: referenceFile.data, mimeType: 'application/pdf' } });
             }
           } catch (e) {
             console.warn("PDF convert failed, sending raw PDF", e);
-            setGenerationStatus('Bước 1/2: Đang gửi trực tiếp tệp PDF mẫu cho AI phân tích...');
+            setGenerationStatus('Đang gửi tệp PDF mẫu cho AI tạo đề mới...');
             fileParts.push({ inlineData: { data: referenceFile.data!, mimeType: 'application/pdf' } });
           }
         } else if (referenceFile.data && referenceFile.mimeType) {
-          setGenerationStatus('Bước 1/2: Đang đọc và phân tích ảnh đề mẫu...');
+          setGenerationStatus('Đang đọc ảnh đề mẫu và tạo đề mới cùng form...');
           fileParts.push({
             inlineData: { data: referenceFile.data, mimeType: referenceFile.mimeType }
           });
         }
       }
 
-      // BƯỚC 1: Phân tích khung đề mẫu chi tiết từng câu (1..N) để AI không bỏ sót biểu thức, phương án hay hình vẽ
-      let extractedBlueprint = '';
-      if (referenceFile && fileParts.length > 0) {
-        try {
-          const blueprintPrompt = `Bạn là chuyên gia phân tích cấu trúc đề thi tiểu học Việt Nam. Hãy đọc thật kỹ TOÀN BỘ các trang của đề mẫu đính kèm (bỏ qua trang trắng) và lập BẢN THIẾT KẾ KHUNG ĐỀ MẪU ngắn gọn, chính xác tuyệt đối:
-1. Môn học thực sự: (Toán / Tiếng Việt / Tiếng Anh / TNXH / Khoa học...)
-2. Lớp & Tiêu đề đề thi gốc: ...
-3. Bài đọc hiểu: (Không có / Có - nêu thể loại và độ dài khoảng bao nhiêu câu)
-4. Tổng số câu hỏi: N câu
-5. Chi tiết ĐÚNG TỪNG CÂU (từ Câu 1 đến Câu N, không bỏ sót câu nào):
-   - Câu k: [Trắc nghiệm (3 phương án A/B/C) HOẶC Trắc nghiệm (4 phương án A/B/C/D) HOẶC Tự luận (KHÔNG có A/B/C)] | Dạng bài & khung biểu thức chính xác (ghi rõ mọi chỗ chấm, số lượng ý a/b, ô vuông ☐ nếu có) | Hình vẽ: [Không có HOẶC mô tả chính xác bố cục hình vẽ: hình gì, số lượng hình/ô tròn/ô vuông/nhãn A-B-C-D].
-CHỈ trả về bản phân tích cấu trúc ngắn gọn, rõ ràng, không tạo câu hỏi mới ở bước này.`;
-
-          const bpText = await geminiService.generateText(blueprintPrompt, fileParts);
-          if (bpText && bpText.trim().length > 40) {
-            extractedBlueprint = bpText.trim();
-          }
-        } catch (bpErr) {
-          console.warn('Bước 1 phân tích khung đề mẫu gặp lỗi, chuyển thẳng sang Bước 2:', bpErr);
-        }
-      }
-
-      if (referenceFile) {
-        setGenerationStatus('Bước 2/2: Đang tạo đề mới chuẩn 100% theo form đề mẫu...');
-      }
-
-      const finalPrompt = extractedBlueprint
-        ? `${prompt}
-
-=== BẢN THIẾT KẾ KHUNG ĐỀ MẪU ĐÃ PHÂN TÍCH TỪ TỆP TẢI LÊN (BẮT BUỘC BÁM SÁT 100% TỪNG CÂU) ===
-${extractedBlueprint}
-================================================================================
-KIỂM TRA CHÉO BẮT BUỘC: Đối chiếu từng câu từ Câu 1 đến Câu cuối trong danh sách trên — KHÔNG ĐƯỢC thiếu bất kỳ biểu thức, phương án A/B/C, ô vuông ☐, hay hình vẽ <svg> nào đã ghi trong bản thiết kế!`
-        : prompt;
-
-      const result = await geminiService.generateExamQuestionsStructured(finalPrompt, fileParts);
+      const result = await geminiService.generateExamQuestionsStructured(prompt, fileParts);
 
       // Kiểm tra xem result có lỗi không
       if (result && result.error) {
