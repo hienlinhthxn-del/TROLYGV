@@ -487,7 +487,7 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
         const isEssay = q.type === 'Tự luận' || q.type === 'essay' || q.type === 'fill' || q.type === 'arrange' || (effectiveOptions.length === 0 && q.type !== 'compare');
         const hasInlineAnswerArea =
             /(\.{3,}|…|_{2,}|☐|\[\s*\]|ô trống|chỗ chấm|đúng ghi đ|điền dấu|nối phép tính|nối\s)/i.test(qContent) ||
-            (qImage && qImage.trim().startsWith('<svg') && /(nối|phép tính|ô trống)/i.test(qContent));
+            (qImage && qImage.trim().startsWith('<svg') && /(nối|phép tính|ô trống|sắp xếp)/i.test(qContent));
 
         if (isEssay && !hasInlineAnswerArea) {
             const lineCount = (q.type === 'Tự luận' || q.type === 'essay') ? 2 : 1;

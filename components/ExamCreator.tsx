@@ -431,42 +431,40 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
 
     const pdfSampleInstruction = isPdfReference
       ? `
-    LƯU Ý ĐẶC BIỆT - TẠO ĐỀ TỪ ĐỀ MẪU PDF (${referenceFile?.name}):
-    - TỰ ĐỘNG NHẬN DIỆN MÔN HỌC & LỚP TỪ ĐỀ MẪU PDF (RẤT QUAN TRỌNG):
-      * Đọc kỹ nội dung tệp PDF mẫu để xác định ĐÚNG MÔN HỌC thực sự của đề mẫu (Tiếng Việt, Toán, Tiếng Anh, TNXH, Khoa học...).
-      * CHỈ tạo 100% câu hỏi thuộc ĐÚNG MÔN HỌC của tệp PDF mẫu. TUYỆT ĐỐI KHÔNG trộn lẫn câu Toán vào đề Tiếng Việt hoặc ngược lại (kể cả khi dropdown người dùng đang để môn khác)!
-      * Trả về trường "detectedSubject" (ví dụ: "Tiếng Việt" hoặc "Toán") và "examHeader" khớp đúng môn học của đề mẫu.
-    - Chế độ: ${pdfCloneMode === 'variant'
-      ? 'GIỮ NGUYÊN FORM ĐỀ MẪU, CHỈ ĐỔI NỘI DUNG/SỐ LIỆU (BẮT BUỘC giữ nguyên 100% bố cục, ĐÚNG CHÍNH XÁC tổng số câu hỏi, thứ tự câu, số ý nhỏ, dạng bài, trắc nghiệm/tự luận và mức điểm giống hệt đề mẫu; CHỈ thay đổi bài đọc/từ ngữ/con số/phép tính thành nội dung MỚI HOÀN TOÀN).'
-      : 'TẠO ĐỀ MỚI TƯƠNG TỰ ĐỀ MẪU (giữ nguyên cấu trúc phần Trắc nghiệm/Tự luận, ĐÚNG tổng số câu hỏi, dạng bài và độ khó tương đương đề mẫu; sáng tạo câu hỏi MỚI HOÀN TOÀN không trùng lặp nội dung cũ).'}
-    - Phân tích kỹ toàn bộ các trang có nội dung của tệp PDF mẫu (bỏ qua trang trắng nếu có):
-      1. ĐÚNG SỐ LƯỢNG CÂU: Nếu người dùng KHÔNG thiết lập ma trận riêng và đề mẫu có N câu (ví dụ 6 câu hoặc 13 câu), BẮT BUỘC trả về ĐÚNG N CÂU, KHÔNG tự ý thêm bớt câu.
-      2. KHÔNG ghi lặp chữ "Câu 1:", "Bài 1:" ở đầu trường "content" (hệ thống sẽ tự đánh số thứ tự Câu 1, Câu 2...).
-         - BẮT BUỘC GHI ĐẦY ĐỦ NỘI DUNG PHÉP TÍNH / TỪ NGỮ / Ý NHỎ VÀO TRƯỜNG "content" (TUYỆT ĐỐI KHÔNG bỏ sót biểu thức như chỉ viết mỗi "Số?" hay "Tính").
-         - PHÂN BIỆT CHÍNH XÁC TRẮC NGHIỆM VÀ TỰ LUẬN THEO ĐỀ MẪU:
-           * Câu nào trong đề mẫu CÓ các đáp án A, B, C (hoặc A, B, C, D) -> đặt "type": "Trắc nghiệm", giữ đúng số phương án như mẫu và KHÔNG ghi lặp chữ "A.", "B.", "C." trong nội dung phương án.
-           * Câu nào trong đề mẫu KHÔNG CÓ A, B, C (như Đúng ghi Đ/sai ghi S vào ô trống, Điền vần/chữ, Sắp xếp từ thành câu, Nối, Điền dấu, Tính, Nhìn tranh viết phép tính, Số?) -> BẮT BUỘC đặt "type": "Tự luận" và "options": [] (TUYỆT ĐỐI KHÔNG tự ý thêm phương án A, B, C).
-      3. KÝ HIỆU Ô VUÔNG TRỐNG: Ở mọi câu có ô trống (như Đúng ghi Đ sai ghi S ở cuối mỗi ý a., b., hoặc điền dấu/số), BẮT BUỘC dùng trực tiếp ký tự Unicode ☐ (ví dụ: "a. Nội dung câu a. ☐\\nb. Nội dung câu b. ☐"). TUYỆT ĐỐI KHÔNG dùng cú pháp LaTeX như $\\square$ hay \\square hay [ ].
-      4. QUY TẮC BẮT BUỘC KHI ĐỀ MẪU LÀ MÔN TIẾNG VIỆT / CÓ BÀI ĐỌC HIỂU:
-         - BƯỚC 1: Sáng tác 1 bài đọc hiểu MỚI HOÀN TOÀN (gồm tiêu đề + đoạn văn ngắn 3–5 câu phù hợp lớp ${config.grade}, chủ đề MỚI khác bài đọc trong đề mẫu) đặt vào trường "readingPassage" Ở ĐẦU JSON.
-         - BƯỚC 2: Sau khi viết xong "readingPassage", mới soạn các câu hỏi trong "questions". MỌI câu hỏi trắc nghiệm đọc hiểu và MỌI ý Đúng/Sai PHẢI trích xuất từ CHÍNH XÁC chi tiết, câu văn, nhân vật CÓ TRONG "readingPassage" vừa viết ở Bước 1! TUYỆT ĐỐI KHÔNG chép lại câu hỏi, đáp án hay trích dẫn nào từ bài đọc cũ trong ảnh PDF mẫu!
-         - TUYỆT ĐỐI KHÔNG chép lại bài đọc vào trong "content" của Câu 1.
-         - Câu Đúng ghi Đ, sai ghi S (nếu có): BẮT BUỘC có 1 ý ĐÚNG hoàn toàn (khớp nguyên ý trong bài đọc mới) và 1 ý SAI rõ ràng (sai sự thật so với bài đọc mới), đặt ô vuông ☐ ở cuối mỗi ý (KHÔNG để cả 2 ý cùng Đúng hoặc mập mờ).
-         - Câu điền vần/chính tả vào chỗ chấm (nếu có):
-           * BẮT BUỘC chọn TRƯỚC 2 từ tiếng Việt phổ thông CÓ NGHĨA 100%, ưu tiên các tiếng KHÔNG dấu thanh để học sinh điền thẳng vần (ví dụ cặp "an / ang": "hoa lan" -> "hoa l.......", "cái thang" -> "cái th......."; cặp "om / ôm": "khom lưng" -> "kh....... lưng", "con tôm" -> "con t......."; cặp "ôn / ông": "thôn xóm" -> "th....... xóm", "dòng sông" -> "dòng s.......").
-           * Dùng dấu chấm "......." thay thế ĐÚNG phần vần bị khuyết (KHÔNG đặt ô vuông ☐ cho câu điền vần vào chỗ chấm).
-           * Tự ghép ngược âm đầu + vần trong đáp án kiểm tra 100% ra từ tiếng Việt có nghĩa thực tế, TUYỆT ĐỐI KHÔNG bịa từ vô nghĩa.
-         - Câu sắp xếp từ thành câu đúng (nếu có):
-           * BẮT BUỘC viết TRƯỚC 1 câu tiếng Việt hoàn chỉnh, đơn giản cho lớp ${config.grade} (4–6 từ, ví dụ: "Bố đưa bé đi chơi.", "Em rất yêu cô giáo.") đặt vào "answer".
-           * Sau đó tách ĐÚNG các từ/cụm từ của câu đó bằng dấu gạch chéo "/" (ví dụ: "đi chơi./ Bố/ bé/ đưa") rồi xáo trộn thứ tự đặt vào "content".
-           * Tự kiểm tra số từ và từng chữ trong "content" PHẢI KHỚP 100% với "answer" — TUYỆT ĐỐI KHÔNG thừa từ, thiếu từ hay đổi từ!
-      5. HÌNH ẢNH MINH HỌA (CHỈ ÁP DỤNG CHO CÂU THỰC SỰ CÓ HÌNH TRONG ĐỀ MẪU):
-         - Nếu câu tương ứng trong đề mẫu KHÔNG có hình vẽ/sơ đồ/tranh (ví dụ câu đọc hiểu, điền vần, sắp xếp câu, tính nhẩm) -> để "image": "" và "imagePrompt": "".
-         - Nếu câu tương ứng trong đề mẫu CÓ hình vẽ / sơ đồ / câu nối / hình học / tranh đếm đồ vật -> BẮT BUỘC tạo mã <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180" width="460" height="180">...</svg> rõ nét, có màu sắc tươi sáng trực tiếp trong "image":
-           * Câu NỐI: cột trái là hình chữ nhật (x=40), cột phải là hình tròn (x=340), TUYỆT ĐỐI KHÔNG vẽ đường nối sẵn giữa hai cột.
-           * Câu HÌNH HỌC / hình khối / đếm hình: vẽ <svg> nét đậm (stroke="#1e40af" stroke-width="2.5"), màu sắc phân biệt rõ.
-           * Câu NHÌN TRANH VIẾT PHÉP TÍNH: phần trên (y: 10..115) vẽ hình vật/con vật nhận biết rõ ràng đúng 100% số lượng khớp đáp án; phần dưới (y: 130..170, trên nền trắng ngoài khung tranh) vẽ 5 ô vuông trống nối liền nhau.
-      6. NGÔN NGỮ: Toàn bộ câu hỏi, đáp án và phần "explanation" (giải thích) PHẢI viết 100% bằng TIẾNG VIỆT (chỉ dùng tiếng Anh nếu đề mẫu là môn Tiếng Anh).`
+    LỆNH TỐI CAO - TẠO ĐỀ MỚI ĐÚNG 100% FORM ĐỀ MẪU PDF (${referenceFile?.name}):
+    Áp dụng cho MỌI đề thi bất kỳ người dùng tải lên (Toán, Tiếng Việt, Tiếng Anh, TNXH, Khoa học...):
+
+    1. TỰ ĐỘNG NHẬN DIỆN ĐÚNG MÔN HỌC & LỚP TỪ ĐỀ MẪU:
+       - Chỉ tạo 100% câu hỏi đúng môn học của đề mẫu PDF (tuyệt đối không trộn môn khác). Trả về "detectedSubject" và "examHeader" khớp đề mẫu.
+       - Chế độ: ${pdfCloneMode === 'variant'
+         ? 'SAO CHÉP CHÍNH XÁC 100% FORM TỪNG CÂU CỦA ĐỀ MẪU, CHỈ ĐỔI SỐ LIỆU / NỘI DUNG TƯƠNG ĐƯƠNG (giữ nguyên đúng số câu, thứ tự câu, câu dẫn, dạng trắc nghiệm/tự luận, số phương án, số ý nhỏ và kiểu hình vẽ giống hệt đề mẫu).'
+         : 'GIỮ ĐÚNG CẤU TRÚC & DẠNG BÀI TỪNG CÂU CỦA ĐỀ MẪU, sáng tạo nội dung mới tương đương về độ khó.'}
+
+    2. KHỚP 1-1 TỪNG CÂU — TUYỆT ĐỐI KHÔNG BỎ SÓT DỮ KIỆN HAY PHƯƠNG ÁN:
+       - Đề mẫu có N câu -> BẮT BUỘC trả về ĐÚNG N CÂU theo đúng thứ tự Câu 1..N (nếu không nhập ma trận riêng).
+       - KHÔNG ghi lặp "Câu 1:", "Bài 1:" ở đầu "content" và KHÔNG ghi lặp "A.", "B.", "C." trong "options".
+       - MỌI câu có biểu thức/phép tính/chỗ chấm trong đề mẫu (như "7 ..... 5", "3 + .... = 6", "5 + 1 - .... = 7 - 2", "Tính: ...") -> BẮT BUỘC ghi ĐẦY ĐỦ biểu thức (đã đổi số) ngay trong "content", TUYỆT ĐỐI KHÔNG chỉ ghi mỗi tiêu đề "Số?" hay "Điền dấu thích hợp vào chỗ chấm:".
+       - Câu nào trong đề mẫu CÓ các phương án A, B, C (hoặc A, B, C, D) -> BẮT BUỘC đặt "type": "Trắc nghiệm" và trả về ĐỦ các phương án trong "options" (đáp án đúng phải khớp chính xác 1 phương án).
+       - Câu nào trong đề mẫu KHÔNG có A, B, C -> BẮT BUỘC đặt "type": "Tự luận" và "options": [].
+       - Ký hiệu ô trống điền Đ/S hoặc dấu +, -, >, <, =: dùng trực tiếp ký tự Unicode ☐ (TUYỆT ĐỐI KHÔNG dùng LaTeX $\\square$ hay [ ]).
+
+    3. TỰ KIỂM TRA TOÁN HỌC & LOGIC 100% TRƯỚC KHI XUẤT JSON:
+       - Câu NỐI phép tính với kết quả: MỌI phép tính ở cột trái PHẢI có ĐÚNG kết quả tương ứng nằm ở cột phải (tuyệt đối không để phép tính không có kết quả để nối!). Không lặp lại danh sách phép tính/số ra "content" vì đã nằm trong hình <svg>.
+       - Câu SẮP XẾP N số vào hình tròn/ô trống: số hình tròn trong <svg> PHẢI BẰNG ĐÚNG N (ví dụ 5 số -> vẽ đúng 5 hình tròn).
+       - Câu ĐỌC HIỂU / TIẾNG VIỆT:
+         * Viết bài đọc MỚI ở đầu JSON ("readingPassage") TRƯỚC "questions". Mọi câu hỏi đọc hiểu & Đúng/Sai phải bám sát 100% bài đọc mới; câu Đúng/Sai bắt buộc có 1 ý Đúng rõ ràng và 1 ý Sai rõ ràng kèm ☐.
+         * Câu điền vần: chọn 2 từ tiếng Việt phổ thông có nghĩa 100% (ưu tiên không dấu thanh), dùng "......." thay đúng phần vần (không dùng ☐).
+         * Câu sắp xếp từ: viết câu hoàn chỉnh vào "answer" trước, rồi tách bằng "/" và xáo trộn sang "content" giữ nguyên 100% từng từ.
+
+    4. VẼ HÌNH <svg> ĐÚNG FORM ĐỀ MẪU CHO MỌI CÂU CÓ HÌNH (KHÔNG BAO GIỜ BỎ TRỐNG HOẶC VẼ SAI FORM):
+       - Chỉ vẽ <svg> cho câu THỰC SỰ có hình trong đề mẫu; câu chỉ có chữ để "image": "".
+       - Mọi <svg> BẮT BUỘC có xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 180" width="480" height="180" và căn toàn bộ hình + chữ nằm gọn trong vùng an toàn x=15..465, y=15..165 (TUYỆT ĐỐI không để chữ/hình bị cắt mép).
+       - HÌNH ĐẾM TAM GIÁC / HÌNH VUÔNG / HÌNH CHỮ NHẬT: Vẽ ĐÚNG 1 hình ghép chia bởi các đoạn thẳng bên trong giống form đề mẫu (KHÔNG ghi chữ "tam giác"/"hình chữ nhật" lên hình, KHÔNG vẽ tách rời thành nhiều hình lẻ). Đếm chính xác số hình thực tế trong SVG khớp 100% với "answer".
+       - HÌNH NHẬN BIẾT ĐỒ VẬT / HÌNH KHỐI (A, B, C, D): Vẽ ĐỦ tất cả 4 đồ vật 3D rõ nét (ví dụ hộp sữa, hộp quà có nơ, khối rubik lưới 3x3 ô màu, tủ lạnh 2 cánh / lon nước trụ...) dàn đều tại x=60, 180, 300, 420 với nhãn A, B, C, D căn giữa dưới mỗi hình — KHÔNG chỉ vẽ ô xám ghi chữ và KHÔNG để hình D bị tràn khung!
+       - HÌNH CÂU NỐI (2 CỘT): Cột trái (x=60) hình chữ nhật chứa phép tính, cột phải (x=340) hình tròn chứa ĐÚNG kết quả tương ứng (đảo thứ tự), TUYỆT ĐỐI KHÔNG vẽ đường nối sẵn.
+       - HÌNH SẮP XẾP SỐ: Vẽ ĐÚNG N hình tròn (bằng số lượng các số cần sắp xếp) nối nhau bằng đoạn thẳng ngang.
+       - HÌNH TRANH VIẾT PHÉP TÍNH: TUYỆT ĐỐI KHÔNG chỉ ghi chữ "(Có 5 con bò)"! Bắt buộc vẽ tranh minh họa rõ ràng chia 2 nhóm (nhóm trái + nhóm phải đúng 100% số lượng khớp phép tính cộng/trừ) ở phần trên (y: 10..115) VÀ vẽ 5 ô vuông trống nối liền nhau ở phần dưới (y: 130..170) trên nền trắng ngoài khung tranh.
+       - Toàn bộ nội dung và "explanation" viết 100% bằng TIẾNG VIỆT (trừ môn Tiếng Anh).`
       : (referenceFile
         ? `- LƯU Ý QUAN TRỌNG: Người dùng có cung cấp ảnh mẫu. Hãy tạo đề thi có CẤU TRÚC, DẠNG BÀI, HÌNH ẢNH và ĐỘ KHÓ tương tự ảnh mẫu, đúng môn học trong ảnh mẫu, nhưng nội dung câu hỏi phải MỚI HOÀN TOÀN.
     - Câu nào có hình học/sơ đồ: tạo mã <svg xmlns="http://www.w3.org/2000/svg" ...>...</svg> rõ nét vào trường "image".
