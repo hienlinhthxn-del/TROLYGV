@@ -432,47 +432,52 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
     const pdfSampleInstruction = isPdfReference
       ? `
     LƯU Ý ĐẶC BIỆT - TẠO ĐỀ TỪ ĐỀ MẪU PDF (${referenceFile?.name}):
+    - TỰ ĐỘNG NHẬN DIỆN MÔN HỌC & LỚP TỪ ĐỀ MẪU PDF (RẤT QUAN TRỌNG):
+      * Đọc kỹ nội dung tệp PDF mẫu để xác định ĐÚNG MÔN HỌC thực sự của đề mẫu (Tiếng Việt, Toán, Tiếng Anh, TNXH, Khoa học...).
+      * CHỈ tạo 100% câu hỏi thuộc ĐÚNG MÔN HỌC của tệp PDF mẫu. TUYỆT ĐỐI KHÔNG trộn lẫn câu Toán vào đề Tiếng Việt hoặc ngược lại (kể cả khi dropdown người dùng đang để môn khác)!
+      * Trả về trường "detectedSubject" (ví dụ: "Tiếng Việt" hoặc "Toán") và "examHeader" khớp đúng môn học của đề mẫu.
     - Chế độ: ${pdfCloneMode === 'variant'
-      ? 'GIỮ NGUYÊN FORM ĐỀ MẪU, CHỈ ĐỔI SỐ (BẮT BUỘC giữ nguyên 100% bố cục, câu dẫn, thứ tự câu, số lượng ý nhỏ, dạng bài, trắc nghiệm/tự luận và mức điểm giống hệt đề mẫu; CHỈ thay đổi các con số, phép tính, dãy số, hình vẽ/số lượng vật tương ứng để tạo đề mới cùng form chuẩn không cần chỉnh sửa).'
-      : 'TẠO ĐỀ MỚI TƯƠNG TỰ ĐỀ MẪU (giữ nguyên cấu trúc phần Trắc nghiệm/Tự luận, số câu, dạng bài và độ khó tương đương đề mẫu; sáng tạo câu hỏi MỚI HOÀN TOÀN không trùng lặp nội dung cũ).'}
+      ? 'GIỮ NGUYÊN FORM ĐỀ MẪU, CHỈ ĐỔI NỘI DUNG/SỐ LIỆU (BẮT BUỘC giữ nguyên 100% bố cục, ĐÚNG CHÍNH XÁC tổng số câu hỏi, thứ tự câu, số ý nhỏ, dạng bài, trắc nghiệm/tự luận và mức điểm giống hệt đề mẫu; CHỈ thay đổi bài đọc/từ ngữ/con số/phép tính thành nội dung MỚI HOÀN TOÀN).'
+      : 'TẠO ĐỀ MỚI TƯƠNG TỰ ĐỀ MẪU (giữ nguyên cấu trúc phần Trắc nghiệm/Tự luận, ĐÚNG tổng số câu hỏi, dạng bài và độ khó tương đương đề mẫu; sáng tạo câu hỏi MỚI HOÀN TOÀN không trùng lặp nội dung cũ).'}
     - Phân tích kỹ toàn bộ các trang có nội dung của tệp PDF mẫu (bỏ qua trang trắng nếu có):
-      1. Nếu người dùng KHÔNG thiết lập ma trận riêng, hãy giữ ĐÚNG số lượng câu Trắc nghiệm và Tự luận như trong đề mẫu.
+      1. ĐÚNG SỐ LƯỢNG CÂU: Nếu người dùng KHÔNG thiết lập ma trận riêng và đề mẫu có N câu (ví dụ 6 câu hoặc 13 câu), BẮT BUỘC trả về ĐÚNG N CÂU, KHÔNG tự ý thêm bớt câu.
       2. KHÔNG ghi lặp chữ "Câu 1:", "Bài 1:" ở đầu trường "content" (hệ thống sẽ tự đánh số thứ tự Câu 1, Câu 2...).
-         - BẮT BUỘC GHI ĐẦY ĐỦ NỘI DUNG PHÉP TÍNH / BIỂU THỨC VÀO TRƯỜNG "content" (TUYỆT ĐỐI KHÔNG bỏ sót biểu thức như chỉ viết mỗi "Số?" hay "Tính" mà thiếu phép tính; ví dụ phải viết đầy đủ: "Số?\n2 + 5 - 1 = 8 - ....." hoặc "Tính:\n4 + 3 = ..........     8 - 5 = ..........").
+         - BẮT BUỘC GHI ĐẦY ĐỦ NỘI DUNG PHÉP TÍNH / TỪ NGỮ / Ý NHỎ VÀO TRƯỜNG "content" (TUYỆT ĐỐI KHÔNG bỏ sót biểu thức như chỉ viết mỗi "Số?" hay "Tính").
          - PHÂN BIỆT CHÍNH XÁC TRẮC NGHIỆM VÀ TỰ LUẬN THEO ĐỀ MẪU:
            * Câu nào trong đề mẫu CÓ các đáp án A, B, C (hoặc A, B, C, D) -> đặt "type": "Trắc nghiệm", giữ đúng số phương án như mẫu và KHÔNG ghi lặp chữ "A.", "B.", "C." trong nội dung phương án.
-           * Câu nào trong đề mẫu KHÔNG CÓ A, B, C (như Đúng ghi Đ/sai ghi S vào ô trống, Nối phép tính với kết quả, Điền dấu + hay -, Tính, Nhìn tranh viết phép tính, Số?) -> BẮT BUỘC đặt "type": "Tự luận" và "options": [] (TUYỆT ĐỐI KHÔNG tự ý thêm phương án A, B, C).
-      3. Bảo toàn đầy đủ các dạng bài đặc thù có trong đề mẫu: Đúng ghi Đ / sai ghi S, điền dấu >, <, =, điền dấu + hay -, điền số thích hợp vào chỗ chấm, tính giá trị biểu thức, nối phép tính với kết quả, đếm hình, nhận biết hình khối, nhìn tranh viết phép tính...
-         - KÝ HIỆU Ô VUÔNG TRỐNG: BẮT BUỘC dùng trực tiếp ký tự Unicode ☐ (ví dụ: "4 > 7 ☐     5 < 8 ☐" hoặc "7 ☐ 2 = 5     4 ☐ 3 = 7"). TUYỆT ĐỐI KHÔNG dùng cú pháp LaTeX như $\\square$ hay \\square hay [ ].
-      4. HÌNH ẢNH MINH HỌA GIỐNG ĐỀ MẪU (BẮT BUỘC - KHÔNG ĐƯỢC BỎ TRỐNG):
-         - Kiểm tra TỪNG CÂU trong đề mẫu: câu nào có hình vẽ / sơ đồ / câu nối / hình học / tranh đếm đồ vật thì câu tương ứng trong đề mới BẮT BUỘC PHẢI CÓ MÃ <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180" width="460" height="180">...</svg> hoàn chỉnh, rõ nét, có màu sắc tươi sáng trực tiếp trong trường "image":
-           * Dạng NỐI phép tính với kết quả: vẽ <svg> gồm cột trái là các hình chữ nhật chứa phép tính (đặt x=40) và cột phải là các hình tròn chứa kết quả (đặt x=340) đối diện nhau (nên đảo thứ tự kết quả ở cột phải), TUYỆT ĐỐI KHÔNG VẼ ĐƯỜNG NỐI SẴN giữa hai cột để học sinh tự nối!
-           * Dạng HÌNH HỌC / hình khối / lưới đếm hình: vẽ <svg> nét đậm (stroke="#1e40af" stroke-width="2.5"), màu sắc phân biệt rõ từng khối/hình.
-           * Dạng NHÌN TRANH VIẾT PHÉP TÍNH (như tranh vịt, quả táo, quả dứa, ngôi sao, bông hoa chia 2 nhóm): BẮT BUỘC vẽ <svg> gồm 2 phần tách biệt rõ ràng:
-             (a) Phần trên (y từ 10 đến 115): khung tranh nền sáng chứa hình vẽ NHẬN BIẾT RÕ RÀNG (ví dụ quả táo đỏ có cuống nâu & lá xanh, bông hoa có cánh & nhụy, ngôi sao 5 cánh, hoặc chú vịt có thân + đầu + mỏ cam — KHÔNG chỉ vẽ chấm tròn đơn điệu), chia 2 nhóm trái/phải với ĐÚNG CHÍNH XÁC 100% số lượng khớp đáp án.
-             (b) Phần dưới (y từ 130 đến 170, nằm hoàn toàn trên nền trắng NGOÀI khung tranh): vẽ 5 ô vuông trống nối liền nhau (mỗi ô 44x36px, viền đen #333) để học sinh tự viết phép tính.
-             Đồng thời điền thêm mô tả tiếng Anh vào "imagePrompt" để giáo viên có thể bấm "Vẽ lại ảnh" nếu muốn.
-         - Câu nào trong đề mẫu là chữ thuần túy thì để "image": "" và "imagePrompt": "".
-      5. Nếu đề mẫu có bài đọc thầm / bài đọc hiểu (ví dụ môn Tiếng Việt, Tiếng Anh): BẮT BUỘC sáng tác một bài đọc hiểu MỚI hoàn toàn cùng thể loại, độ dài và độ khó phù hợp lớp ${config.grade} đặt vào trường "readingPassage", và tất cả câu hỏi đọc hiểu phải khai thác nội dung bài đọc mới này.
-      6. Có thể trả thêm trường "examHeader" mô phỏng tiêu đề đề thi phù hợp (ví dụ: ĐỀ KIỂM TRA CUỐI HỌC KỲ I - Môn ... Lớp ... - Thời gian: ... phút).`
+           * Câu nào trong đề mẫu KHÔNG CÓ A, B, C (như Đúng ghi Đ/sai ghi S vào ô trống, Điền vần/chữ, Sắp xếp từ thành câu, Nối, Điền dấu, Tính, Nhìn tranh viết phép tính, Số?) -> BẮT BUỘC đặt "type": "Tự luận" và "options": [] (TUYỆT ĐỐI KHÔNG tự ý thêm phương án A, B, C).
+      3. KÝ HIỆU Ô VUÔNG TRỐNG: Ở mọi câu có ô trống (như Đúng ghi Đ sai ghi S ở cuối mỗi ý a., b., hoặc điền dấu/số), BẮT BUỘC dùng trực tiếp ký tự Unicode ☐ (ví dụ: "a. Nội dung câu a. ☐\\nb. Nội dung câu b. ☐"). TUYỆT ĐỐI KHÔNG dùng cú pháp LaTeX như $\\square$ hay \\square hay [ ].
+      4. QUY TẮC BẮT BUỘC KHI ĐỀ MẪU LÀ MÔN TIẾNG VIỆT / CÓ BÀI ĐỌC HIỂU:
+         - Sáng tác 1 bài đọc hiểu MỚI HOÀN TOÀN (đoạn văn ngắn hoặc truyện ngắn phù hợp lớp ${config.grade}, độ dài tương đương bài đọc trong đề mẫu) đặt DUY NHẤT vào trường "readingPassage".
+         - TUYỆT ĐỐI KHÔNG chép lại bài đọc vào trong "content" của Câu 1.
+         - TẤT CẢ các câu hỏi đọc hiểu (trắc nghiệm và Đúng/Sai) PHẢI hỏi về BÀI ĐỌC MỚI trong "readingPassage" — TUYỆT ĐỐI KHÔNG nhắc lại hay hỏi về bài đọc cũ trong đề mẫu!
+         - Câu điền vần/chính tả: các từ mới PHẢI là từ tiếng Việt có nghĩa thực tế, chính tả chuẩn xác 100%, phù hợp học sinh lớp ${config.grade}.
+         - Câu sắp xếp từ thành câu đúng: các từ cho sẵn khi ghép lại PHẢI thành 1 câu hoàn chỉnh, đúng ngữ pháp, không lặp từ vô nghĩa.
+      5. HÌNH ẢNH MINH HỌA (CHỈ ÁP DỤNG CHO CÂU THỰC SỰ CÓ HÌNH TRONG ĐỀ MẪU):
+         - Nếu câu tương ứng trong đề mẫu KHÔNG có hình vẽ/sơ đồ/tranh (ví dụ câu đọc hiểu, điền vần, sắp xếp câu, tính nhẩm) -> để "image": "" và "imagePrompt": "".
+         - Nếu câu tương ứng trong đề mẫu CÓ hình vẽ / sơ đồ / câu nối / hình học / tranh đếm đồ vật -> BẮT BUỘC tạo mã <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180" width="460" height="180">...</svg> rõ nét, có màu sắc tươi sáng trực tiếp trong "image":
+           * Câu NỐI: cột trái là hình chữ nhật (x=40), cột phải là hình tròn (x=340), TUYỆT ĐỐI KHÔNG vẽ đường nối sẵn giữa hai cột.
+           * Câu HÌNH HỌC / hình khối / đếm hình: vẽ <svg> nét đậm (stroke="#1e40af" stroke-width="2.5"), màu sắc phân biệt rõ.
+           * Câu NHÌN TRANH VIẾT PHÉP TÍNH: phần trên (y: 10..115) vẽ hình vật/con vật nhận biết rõ ràng đúng 100% số lượng khớp đáp án; phần dưới (y: 130..170, trên nền trắng ngoài khung tranh) vẽ 5 ô vuông trống nối liền nhau.
+      6. NGÔN NGỮ: Toàn bộ câu hỏi, đáp án và phần "explanation" (giải thích) PHẢI viết 100% bằng TIẾNG VIỆT (chỉ dùng tiếng Anh nếu đề mẫu là môn Tiếng Anh).`
       : (referenceFile
-        ? `- LƯU Ý QUAN TRỌNG: Người dùng có cung cấp ảnh mẫu. Hãy tạo đề thi có CẤU TRÚC, DẠNG BÀI, HÌNH ẢNH và ĐỘ KHÓ tương tự ảnh mẫu, nhưng nội dung câu hỏi phải MỚI HOÀN TOÀN.
+        ? `- LƯU Ý QUAN TRỌNG: Người dùng có cung cấp ảnh mẫu. Hãy tạo đề thi có CẤU TRÚC, DẠNG BÀI, HÌNH ẢNH và ĐỘ KHÓ tương tự ảnh mẫu, đúng môn học trong ảnh mẫu, nhưng nội dung câu hỏi phải MỚI HOÀN TOÀN.
     - Câu nào có hình học/sơ đồ: tạo mã <svg xmlns="http://www.w3.org/2000/svg" ...>...</svg> rõ nét vào trường "image".
-    - Câu nào có tranh minh họa đồ vật/hoa quả/con vật/đếm số lượng: để "image": "" và viết mô tả chi tiết bằng tiếng Anh (khớp chính xác số lượng với đáp án, nền trắng) vào trường "imagePrompt" để AI vẽ tranh.`
+    - Câu nào có tranh minh họa đồ vật/hoa quả/con vật/đếm số lượng: vẽ <svg> hoặc điền "imagePrompt" tiếng Anh khớp chính xác số lượng với đáp án.`
         : (autoGenerateImages
           ? `- HÌNH ẢNH MINH HỌA: Với các câu hình học/đếm hình, hãy vẽ mã <svg xmlns="http://www.w3.org/2000/svg" ...>...</svg> vào trường "image". Với các câu tiểu học cần tranh minh họa đồ vật/tình huống, hãy điền mô tả chi tiết bằng tiếng Anh vào trường "imagePrompt" để AI tự động vẽ tranh.`
           : ''));
 
     const prompt = `Bạn là chuyên gia khảo thí Việt Nam. Hãy soạn đề thi mới hoàn toàn:
-    - Môn: ${config.subject}, Lớp: ${config.grade}
-    - Chủ đề/Nội dung: ${config.topic || (isPdfReference ? 'Bám sát kiến thức và cấu trúc của đề mẫu PDF đính kèm' : 'Kiến thức tổng hợp')}
+    - Môn học gợi ý: ${isPdfReference ? `(Ưu tiên tự nhận diện đúng môn học từ tệp đề mẫu PDF; mặc định giao diện đang chọn ${config.subject})` : config.subject}, Lớp: ${config.grade}
+    - Chủ đề/Nội dung: ${config.topic || (isPdfReference ? 'Bám sát đúng môn học, kiến thức và cấu trúc của đề mẫu PDF đính kèm' : 'Kiến thức tổng hợp')}
     ${pdfSampleInstruction}
     - MA TRẬN YÊU CẦU:
-    ${matrixReq || (isPdfReference ? '(Giữ đúng cấu trúc số câu Trắc nghiệm và Tự luận như trong đề mẫu PDF đính kèm)' : '(Tự cân đối số lượng câu hỏi hợp lý theo ảnh mẫu hoặc chủ đề)')}
+    ${matrixReq || (isPdfReference ? '(Giữ ĐÚNG tổng số câu và cấu trúc Trắc nghiệm / Tự luận như trong đề mẫu PDF đính kèm, không thêm bớt câu)' : '(Tự cân đối số lượng câu hỏi hợp lý theo ảnh mẫu hoặc chủ đề)')}
     
-    LƯU Ý RIÊNG CHO MÔN TIẾNG VIỆT/TIẾNG ANH:
-    - Nếu có mạch "Đọc" hoặc "Đọc hiểu" (hoặc đề mẫu có bài đọc), bạn PHẢI tự sáng tác hoặc trích dẫn một văn bản MỚI (truyện ngắn, bài thơ, đoạn văn) phù hợp với lứa tuổi lớp ${config.grade} vào trường "readingPassage".
-    - Các câu hỏi thuộc mạch "Đọc" phải khai thác nội dung từ văn bản này.`;
+    LƯU Ý CHUNG:
+    - Nếu đề có phần Đọc hiểu (Tiếng Việt / Tiếng Anh), văn bản đọc hiểu mới đặt DUY NHẤT vào trường "readingPassage", các câu hỏi đọc hiểu khai thác nội dung từ văn bản mới này.
+    - Giải thích đáp án ("explanation") viết bằng Tiếng Việt rõ ràng, chính xác.`;
 
     try {
       const fileParts: FilePart[] = [];
@@ -571,13 +576,29 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
 
       setQuestions(validQuestions);
       setReadingPassage(typeof result.readingPassage === 'string' ? result.readingPassage : '');
+
+      // Tự động cập nhật đúng môn học nếu AI nhận diện từ tệp đề mẫu PDF
+      let effectiveSubject = config.subject;
+      const rawDetected = typeof result.detectedSubject === 'string' ? result.detectedSubject.trim() : '';
+      if (rawDetected) {
+        const matchedSubject = Object.keys(SUBJECT_STRANDS).find(
+          s => s.toLowerCase() === rawDetected.toLowerCase() || rawDetected.toLowerCase().includes(s.toLowerCase())
+        );
+        if (matchedSubject) {
+          effectiveSubject = matchedSubject;
+          if (matchedSubject !== config.subject) {
+            setConfig(prev => ({ ...prev, subject: matchedSubject }));
+          }
+        }
+      }
+
       const suggestedHeader = typeof result.examHeader === 'string' && result.examHeader.trim()
         ? result.examHeader.trim()
         : (typeof result.header === 'string' && result.header.trim() ? result.header.trim() : '');
       if (suggestedHeader && (isPdfReference || !examHeader)) {
         setExamHeader(suggestedHeader);
-      } else if (!examHeader) {
-        setExamHeader(`ĐỀ KIỂM TRA ĐỊNH KỲ - MÔN ${config.subject.toUpperCase()} LỚP ${config.grade}\nThời gian làm bài: ${Math.max(validQuestions.length, stats.total) * 3} phút`);
+      } else if (!examHeader || isPdfReference) {
+        setExamHeader(`ĐỀ KIỂM TRA ĐỊNH KỲ - MÔN ${effectiveSubject.toUpperCase()} LỚP ${config.grade}\nThời gian làm bài: ${Math.max(validQuestions.length, stats.total) * 3} phút`);
       }
       setViewMode('config');
 

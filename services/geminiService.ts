@@ -474,8 +474,9 @@ CẤU TRÚC JSON BẮT BUỘC:
       "explanation": "Giải thích"
     }
   ],
-  "readingPassage": "Văn bản đọc hiểu (nếu có)",
-  "examHeader": "Tiêu đề đề thi (tùy chọn, ví dụ: ĐỀ KIỂM TRA CUỐI HỌC KỲ I - MÔN ...)"
+  "readingPassage": "Văn bản đọc hiểu MỚI (nếu có, không chép lặp vào Câu 1)",
+  "detectedSubject": "Tên môn học thực sự của đề thi (ví dụ: Tiếng Việt, Toán, Tiếng Anh...)",
+  "examHeader": "Tiêu đề đề thi khớp đúng môn học (tùy chọn, ví dụ: ĐỀ KIỂM TRA CUỐI HỌC KỲ I - MÔN TIẾNG VIỆT LỚP 1)"
 }`;
 
     const normalizeExamParsed = (raw: any): any => {
