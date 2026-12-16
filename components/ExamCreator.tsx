@@ -448,11 +448,11 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
            * Câu nào trong đề mẫu KHÔNG CÓ A, B, C (như Đúng ghi Đ/sai ghi S vào ô trống, Điền vần/chữ, Sắp xếp từ thành câu, Nối, Điền dấu, Tính, Nhìn tranh viết phép tính, Số?) -> BẮT BUỘC đặt "type": "Tự luận" và "options": [] (TUYỆT ĐỐI KHÔNG tự ý thêm phương án A, B, C).
       3. KÝ HIỆU Ô VUÔNG TRỐNG: Ở mọi câu có ô trống (như Đúng ghi Đ sai ghi S ở cuối mỗi ý a., b., hoặc điền dấu/số), BẮT BUỘC dùng trực tiếp ký tự Unicode ☐ (ví dụ: "a. Nội dung câu a. ☐\\nb. Nội dung câu b. ☐"). TUYỆT ĐỐI KHÔNG dùng cú pháp LaTeX như $\\square$ hay \\square hay [ ].
       4. QUY TẮC BẮT BUỘC KHI ĐỀ MẪU LÀ MÔN TIẾNG VIỆT / CÓ BÀI ĐỌC HIỂU:
-         - Sáng tác 1 bài đọc hiểu MỚI HOÀN TOÀN (đoạn văn ngắn hoặc truyện ngắn phù hợp lớp ${config.grade}, độ dài tương đương bài đọc trong đề mẫu) đặt DUY NHẤT vào trường "readingPassage".
+         - BƯỚC 1: Sáng tác 1 bài đọc hiểu MỚI HOÀN TOÀN (gồm tiêu đề + đoạn văn ngắn 3–5 câu phù hợp lớp ${config.grade}, chủ đề MỚI khác bài đọc trong đề mẫu) đặt vào trường "readingPassage" Ở ĐẦU JSON.
+         - BƯỚC 2: Sau khi viết xong "readingPassage", mới soạn các câu hỏi trong "questions". MỌI câu hỏi trắc nghiệm đọc hiểu và MỌI ý Đúng/Sai PHẢI trích xuất từ CHÍNH XÁC chi tiết, câu văn, nhân vật CÓ TRONG "readingPassage" vừa viết ở Bước 1! TUYỆT ĐỐI KHÔNG chép lại câu hỏi, đáp án hay trích dẫn nào từ bài đọc cũ trong ảnh PDF mẫu!
          - TUYỆT ĐỐI KHÔNG chép lại bài đọc vào trong "content" của Câu 1.
-         - TẤT CẢ các câu hỏi đọc hiểu (trắc nghiệm và Đúng/Sai) PHẢI hỏi về BÀI ĐỌC MỚI trong "readingPassage" — TUYỆT ĐỐI KHÔNG nhắc lại hay hỏi về bài đọc cũ trong đề mẫu!
-         - Câu điền vần/chính tả: các từ mới PHẢI là từ tiếng Việt có nghĩa thực tế, chính tả chuẩn xác 100%, phù hợp học sinh lớp ${config.grade}.
-         - Câu sắp xếp từ thành câu đúng: các từ cho sẵn khi ghép lại PHẢI thành 1 câu hoàn chỉnh, đúng ngữ pháp, không lặp từ vô nghĩa.
+         - Câu điền vần/chính tả: ĐỔI SANG 2 từ tiếng Việt MỚI hoàn toàn (không chép lại từ cũ trong đề mẫu), có nghĩa thực tế, chính tả chuẩn xác 100%, phù hợp học sinh lớp ${config.grade}.
+         - Câu sắp xếp từ thành câu đúng: ĐỔI SANG 1 câu MỚI hoàn toàn (không chép lại câu cũ trong đề mẫu), các từ khi ghép lại tạo thành 1 câu hoàn chỉnh, đúng ngữ pháp, có nghĩa rõ ràng, không lặp từ vô nghĩa.
       5. HÌNH ẢNH MINH HỌA (CHỈ ÁP DỤNG CHO CÂU THỰC SỰ CÓ HÌNH TRONG ĐỀ MẪU):
          - Nếu câu tương ứng trong đề mẫu KHÔNG có hình vẽ/sơ đồ/tranh (ví dụ câu đọc hiểu, điền vần, sắp xếp câu, tính nhẩm) -> để "image": "" và "imagePrompt": "".
          - Nếu câu tương ứng trong đề mẫu CÓ hình vẽ / sơ đồ / câu nối / hình học / tranh đếm đồ vật -> BẮT BUỘC tạo mã <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180" width="460" height="180">...</svg> rõ nét, có màu sắc tươi sáng trực tiếp trong "image":

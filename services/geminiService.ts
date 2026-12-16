@@ -458,8 +458,11 @@ QUAN TRỌNG - YÊU CẦU ĐỊNH DẠNG:
 - Đảm bảo tất cả dấu ngoặc kép được đóng đúng
 - Đảm bảo tất cả dấu ngoặc {} và [] được đóng đúng
 
-CẤU TRÚC JSON BẮT BUỘC:
+CẤU TRÚC JSON BẮT BUỘC (PHẢI GIỮ ĐÚNG THỨ TỰ CÁC TRƯỜNG NÀY - VIẾT "readingPassage" TRƯỚC "questions"):
 {
+  "detectedSubject": "Tên môn học thực sự của đề thi (ví dụ: Tiếng Việt, Toán, Tiếng Anh...)",
+  "examHeader": "Tiêu đề đề thi khớp đúng môn học (tùy chọn, ví dụ: ĐỀ KIỂM TRA CUỐI HỌC KỲ I - MÔN TIẾNG VIỆT LỚP 1)",
+  "readingPassage": "Văn bản đọc hiểu MỚI (nếu đề có bài đọc hiểu thì PHẢI viết xong bài đọc MỚI ở đây TRƯỚC, sau đó mới viết questions bám sát bài đọc này; để chuỗi rỗng nếu không có bài đọc)",
   "questions": [
     {
       "type": "Trắc nghiệm" hoặc "Tự luận",
@@ -471,12 +474,9 @@ CẤU TRÚC JSON BẮT BUỘC:
         {"text": "Chỉ ghi nội dung đáp án, KHÔNG ghi A./B./C.; để mảng rỗng [] nếu là Tự luận", "image": ""}
       ],
       "answer": "Đáp án đúng",
-      "explanation": "Giải thích"
+      "explanation": "Giải thích bằng Tiếng Việt"
     }
-  ],
-  "readingPassage": "Văn bản đọc hiểu MỚI (nếu có, không chép lặp vào Câu 1)",
-  "detectedSubject": "Tên môn học thực sự của đề thi (ví dụ: Tiếng Việt, Toán, Tiếng Anh...)",
-  "examHeader": "Tiêu đề đề thi khớp đúng môn học (tùy chọn, ví dụ: ĐỀ KIỂM TRA CUỐI HỌC KỲ I - MÔN TIẾNG VIỆT LỚP 1)"
+  ]
 }`;
 
     const normalizeExamParsed = (raw: any): any => {
