@@ -95,6 +95,19 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
     return /(quan sát tranh|nhìn tranh|trong tranh|bức tranh|hình dưới đây|hình bên|hình vẽ|hình sau|mấy hình|bao nhiêu hình|khối hình|nối phép tính)/i.test(c);
   };
 
+  const normalizeSvgString = (rawImg: string): string => {
+    const trimmed = String(rawImg ?? '').trim();
+    if (!trimmed.startsWith('<svg')) return trimmed;
+    let svg = trimmed;
+    if (!/xmlns=/.test(svg)) {
+      svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+    if (!/viewBox=/i.test(svg)) {
+      svg = svg.replace('<svg', '<svg viewBox="0 0 480 180"');
+    }
+    return svg;
+  };
+
   const isRenderableVisual = (img?: string): boolean => {
     if (!img || typeof img !== 'string') return false;
     const t = img.trim();
@@ -491,27 +504,63 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
           try {
             const images = await convertPdfToImages(referenceFile.data, 12);
             if (images.length > 0) {
-              setGenerationStatus(`Đang phân tích đề mẫu PDF (${images.length} trang) và soạn đề mới...`);
+              setGenerationStatus(`Bước 1/2: Đang đọc và phân tích đề mẫu PDF (${images.length} trang)...`);
               images.forEach((img: any) => {
                 fileParts.push({ inlineData: img.inlineData });
               });
             } else {
-              setGenerationStatus('Đang gửi trực tiếp tệp PDF mẫu cho AI phân tích...');
+              setGenerationStatus('Bước 1/2: Đang gửi trực tiếp tệp PDF mẫu cho AI phân tích...');
               fileParts.push({ inlineData: { data: referenceFile.data, mimeType: 'application/pdf' } });
             }
           } catch (e) {
             console.warn("PDF convert failed, sending raw PDF", e);
-            setGenerationStatus('Đang gửi trực tiếp tệp PDF mẫu cho AI phân tích...');
+            setGenerationStatus('Bước 1/2: Đang gửi trực tiếp tệp PDF mẫu cho AI phân tích...');
             fileParts.push({ inlineData: { data: referenceFile.data!, mimeType: 'application/pdf' } });
           }
         } else if (referenceFile.data && referenceFile.mimeType) {
+          setGenerationStatus('Bước 1/2: Đang đọc và phân tích ảnh đề mẫu...');
           fileParts.push({
             inlineData: { data: referenceFile.data, mimeType: referenceFile.mimeType }
           });
         }
       }
 
-      const result = await geminiService.generateExamQuestionsStructured(prompt, fileParts);
+      // BƯỚC 1: Phân tích khung đề mẫu chi tiết từng câu (1..N) để AI không bỏ sót biểu thức, phương án hay hình vẽ
+      let extractedBlueprint = '';
+      if (referenceFile && fileParts.length > 0) {
+        try {
+          const blueprintPrompt = `Bạn là chuyên gia phân tích cấu trúc đề thi tiểu học Việt Nam. Hãy đọc thật kỹ TOÀN BỘ các trang của đề mẫu đính kèm (bỏ qua trang trắng) và lập BẢN THIẾT KẾ KHUNG ĐỀ MẪU ngắn gọn, chính xác tuyệt đối:
+1. Môn học thực sự: (Toán / Tiếng Việt / Tiếng Anh / TNXH / Khoa học...)
+2. Lớp & Tiêu đề đề thi gốc: ...
+3. Bài đọc hiểu: (Không có / Có - nêu thể loại và độ dài khoảng bao nhiêu câu)
+4. Tổng số câu hỏi: N câu
+5. Chi tiết ĐÚNG TỪNG CÂU (từ Câu 1 đến Câu N, không bỏ sót câu nào):
+   - Câu k: [Trắc nghiệm (3 phương án A/B/C) HOẶC Trắc nghiệm (4 phương án A/B/C/D) HOẶC Tự luận (KHÔNG có A/B/C)] | Dạng bài & khung biểu thức chính xác (ghi rõ mọi chỗ chấm, số lượng ý a/b, ô vuông ☐ nếu có) | Hình vẽ: [Không có HOẶC mô tả chính xác bố cục hình vẽ: hình gì, số lượng hình/ô tròn/ô vuông/nhãn A-B-C-D].
+CHỈ trả về bản phân tích cấu trúc ngắn gọn, rõ ràng, không tạo câu hỏi mới ở bước này.`;
+
+          const bpText = await geminiService.generateText(blueprintPrompt, fileParts);
+          if (bpText && bpText.trim().length > 40) {
+            extractedBlueprint = bpText.trim();
+          }
+        } catch (bpErr) {
+          console.warn('Bước 1 phân tích khung đề mẫu gặp lỗi, chuyển thẳng sang Bước 2:', bpErr);
+        }
+      }
+
+      if (referenceFile) {
+        setGenerationStatus('Bước 2/2: Đang tạo đề mới chuẩn 100% theo form đề mẫu...');
+      }
+
+      const finalPrompt = extractedBlueprint
+        ? `${prompt}
+
+=== BẢN THIẾT KẾ KHUNG ĐỀ MẪU ĐÃ PHÂN TÍCH TỪ TỆP TẢI LÊN (BẮT BUỘC BÁM SÁT 100% TỪNG CÂU) ===
+${extractedBlueprint}
+================================================================================
+KIỂM TRA CHÉO BẮT BUỘC: Đối chiếu từng câu từ Câu 1 đến Câu cuối trong danh sách trên — KHÔNG ĐƯỢC thiếu bất kỳ biểu thức, phương án A/B/C, ô vuông ☐, hay hình vẽ <svg> nào đã ghi trong bản thiết kế!`
+        : prompt;
+
+      const result = await geminiService.generateExamQuestionsStructured(finalPrompt, fileParts);
 
       // Kiểm tra xem result có lỗi không
       if (result && result.error) {
@@ -564,9 +613,9 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
           type: isEssay ? 'Tự luận' : 'Trắc nghiệm',
           level: q?.level || 'Thông hiểu',
           content: contentStr,
-          image: typeof q?.image === 'string' ? q.image : '',
+          image: typeof q?.image === 'string' ? normalizeSvgString(q.image) : '',
           imagePrompt: typeof q?.imagePrompt === 'string' ? q.imagePrompt : (typeof q?.image_prompt === 'string' ? q.image_prompt : ''),
-          options: normalizedOptions,
+          options: isEssay ? undefined : normalizedOptions,
           answer: typeof q?.answer === 'string' ? q.answer : String(q?.answer?.text ?? q?.answer ?? ''),
           explanation: typeof q?.explanation === 'string' ? q.explanation : String(q?.explanation ?? ''),
         };
