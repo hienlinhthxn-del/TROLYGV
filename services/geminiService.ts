@@ -465,7 +465,8 @@ CẤU TRÚC JSON BẮT BUỘC:
       "type": "Trắc nghiệm" hoặc "Tự luận",
       "level": "Nhận biết" hoặc "Thông hiểu" hoặc "Vận dụng" hoặc "Vận dụng cao",
       "content": "Nội dung câu hỏi",
-      "image": "",
+      "image": "Mã <svg>...</svg> nếu là hình học/sơ đồ đơn giản, hoặc để trống nếu dùng imagePrompt",
+      "imagePrompt": "Mô tả tiếng Anh chi tiết để AI vẽ tranh minh họa nếu câu hỏi cần tranh vẽ (để trống nếu không cần hình hoặc đã có <svg>)",
       "options": [
         {"text": "Đáp án A", "image": ""},
         {"text": "Đáp án B", "image": ""},
@@ -540,6 +541,7 @@ CẤU TRÚC JSON BẮT BUỘC:
             content: contentStr,
             question: contentStr,
             image: typeof q?.image === 'string' && q.image ? q.image : (typeof q?.svg === 'string' ? q.svg : ''),
+            imagePrompt: typeof q?.imagePrompt === 'string' ? q.imagePrompt : (typeof q?.image_prompt === 'string' ? q.image_prompt : ''),
             options: normOpts,
             answer: typeof q?.answer === 'string' ? q.answer : String(q?.answer?.text ?? q?.answer ?? ''),
             correct_option_text: typeof q?.correct_option_text === 'string' ? q.correct_option_text : '',

@@ -309,11 +309,12 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
             spacing: { before: 240, after: 120 }
         }));
 
-        // Hình ảnh minh họa (nếu có)
+        // Hình ảnh minh họa (nếu có: hỗ trợ cả URL/DataURL và mã SVG hình học)
         if (!skipImages && qImage && qImage !== 'error' && typeof qImage === 'string') {
             try {
-                if (!qImage.trim().startsWith('<svg')) {
-                    const pngBytes = await normalizeImageToPngBytes(qImage);
+                const trimmedImg = qImage.trim();
+                if (trimmedImg.startsWith('<svg') || /^(http|https|data:image)/i.test(trimmedImg)) {
+                    const pngBytes = await normalizeImageToPngBytes(trimmedImg);
                     if (pngBytes && pngBytes.byteLength > 0) {
                         children.push(new Paragraph({
                             alignment: AlignmentType.CENTER,
@@ -528,11 +529,19 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
 async function normalizeImageToPngBytes(url: string): Promise<Uint8Array | null> {
     if (!url || typeof url !== 'string') return null;
 
+    let resolvedUrl = url.trim();
+    if (resolvedUrl.startsWith('<svg')) {
+        const svgWithXmlns = /xmlns=/.test(resolvedUrl)
+            ? resolvedUrl
+            : resolvedUrl.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+        resolvedUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgWithXmlns)}`;
+    }
+
     if (typeof document !== 'undefined') {
         try {
             const pngBytes = await new Promise<Uint8Array | null>((resolve) => {
                 const img = new Image();
-                if (!url.startsWith('data:')) {
+                if (!resolvedUrl.startsWith('data:')) {
                     img.crossOrigin = 'anonymous';
                 }
                 const timer = setTimeout(() => {
@@ -587,7 +596,7 @@ async function normalizeImageToPngBytes(url: string): Promise<Uint8Array | null>
                     resolve(null);
                 };
 
-                img.src = url;
+                img.src = resolvedUrl;
             });
 
             if (pngBytes && pngBytes.byteLength > 0) {
@@ -598,7 +607,8 @@ async function normalizeImageToPngBytes(url: string): Promise<Uint8Array | null>
         }
     }
 
-    const buf = await fetchImageAsArrayBuffer(url);
+    if (url.trim().startsWith('<svg')) return null;
+    const buf = await fetchImageAsArrayBuffer(resolvedUrl);
     return buf ? new Uint8Array(buf) : null;
 }
 

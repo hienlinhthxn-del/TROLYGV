@@ -51,6 +51,7 @@ export interface ExamQuestion {
   answer: string;
   explanation?: string;
   image?: string;
+  imagePrompt?: string;
 }
 
 

@@ -69,9 +69,99 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
   const [referenceFile, setReferenceFile] = useState<Attachment | null>(null);
   const [referenceFileSize, setReferenceFileSize] = useState<number>(0);
   const [pdfCloneMode, setPdfCloneMode] = useState<'similar' | 'variant'>('similar');
+  const [autoGenerateImages, setAutoGenerateImages] = useState<boolean>(true);
+  const [isGeneratingImages, setIsGeneratingImages] = useState<boolean>(false);
+  const [imageGenProgress, setImageGenProgress] = useState<{ current: number; total: number }>({ current: 0, total: 0 });
+  const [activeImageIds, setActiveImageIds] = useState<string[]>([]);
+  const stopImageGenRef = useRef<boolean>(false);
   const [generationStatus, setGenerationStatus] = useState<string>('');
   const referenceFileInputRef = useRef<HTMLInputElement>(null);
   const pdfReferenceInputRef = useRef<HTMLInputElement>(null);
+
+  const isRenderableVisual = (img?: string): boolean => {
+    if (!img || typeof img !== 'string') return false;
+    const t = img.trim();
+    return t.startsWith('<svg') || /^(http|https|data:image)/i.test(t);
+  };
+
+  const getQuestionImagePrompt = (q: ExamQuestion): string => {
+    if (q.imagePrompt && q.imagePrompt.trim()) return q.imagePrompt.trim();
+    if (q.image && q.image.trim() && !isRenderableVisual(q.image)) {
+      return q.image.replace(/^\[?HÌNH ẢNH\s*:?\s*/i, '').replace(/\]$/, '').trim();
+    }
+    return '';
+  };
+
+  const generateExamImages = async (targetQuestions: ExamQuestion[], includeMissingPrompts = false) => {
+    if (!targetQuestions || targetQuestions.length === 0) return;
+
+    const pending = targetQuestions.filter(q => {
+      if (isRenderableVisual(q.image)) return false;
+      const p = getQuestionImagePrompt(q);
+      return p.length > 0 || includeMissingPrompts;
+    });
+
+    if (pending.length === 0) return;
+
+    stopImageGenRef.current = false;
+    setIsGeneratingImages(true);
+    setImageGenProgress({ current: 0, total: pending.length });
+
+    let doneCount = 0;
+    const queue = [...pending];
+    const concurrency = 2;
+
+    const worker = async () => {
+      while (queue.length > 0 && !stopImageGenRef.current) {
+        const q = queue.shift();
+        if (!q) break;
+
+        setActiveImageIds(prev => [...prev, q.id]);
+        try {
+          const basePrompt = getQuestionImagePrompt(q) || `Vietnamese grade ${config.grade} ${config.subject} exam illustration for question: ${q.content}. Clean flat educational cartoon on pure white background, no text, no watermark`;
+          const imageUrl = await geminiService.generateImage(basePrompt);
+          if (imageUrl && !stopImageGenRef.current) {
+            setQuestions(prev => prev.map(item => item.id === q.id ? { ...item, image: imageUrl } : item));
+          }
+        } catch (err) {
+          console.error(`Lỗi vẽ ảnh cho câu ${q.id}:`, err);
+        } finally {
+          doneCount++;
+          setImageGenProgress({ current: doneCount, total: pending.length });
+          setActiveImageIds(prev => prev.filter(id => id !== q.id));
+          await new Promise(r => setTimeout(r, 400));
+        }
+      }
+    };
+
+    try {
+      const workers = Array(Math.min(concurrency, queue.length)).fill(null).map(() => worker());
+      await Promise.all(workers);
+    } finally {
+      setIsGeneratingImages(false);
+      setActiveImageIds([]);
+      setImageGenProgress({ current: 0, total: 0 });
+    }
+  };
+
+  const handleGenerateSingleImage = async (q: ExamQuestion) => {
+    if (activeImageIds.includes(q.id)) return;
+    setActiveImageIds(prev => [...prev, q.id]);
+    try {
+      const promptToUse = getQuestionImagePrompt(q) || `Vietnamese grade ${config.grade} ${config.subject} exam illustration for question: ${q.content}. Clean flat educational cartoon on pure white background, no text, no watermark`;
+      const imageUrl = await geminiService.generateImage(promptToUse);
+      if (imageUrl) {
+        setQuestions(prev => prev.map(item => item.id === q.id ? { ...item, image: imageUrl } : item));
+      } else {
+        alert('Không thể tạo hình ảnh cho câu này. Thầy/Cô vui lòng thử lại!');
+      }
+    } catch (err: any) {
+      console.error('Lỗi vẽ ảnh đơn lẻ:', err);
+      alert(`Lỗi vẽ ảnh AI: ${err?.message || 'Máy chủ ảnh đang bận, vui lòng thử lại!'}`);
+    } finally {
+      setActiveImageIds(prev => prev.filter(id => id !== q.id));
+    }
+  };
 
   const [showImportModal, setShowImportModal] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -328,12 +418,19 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
       1. Nếu người dùng KHÔNG thiết lập ma trận riêng, hãy giữ ĐÚNG số lượng câu Trắc nghiệm và Tự luận như trong đề mẫu.
       2. Giữ nguyên số phương án lựa chọn mỗi câu trắc nghiệm theo đề mẫu (ví dụ 3 phương án A, B, C hoặc 4 phương án A, B, C, D) và giữ mức điểm mỗi câu trong nội dung nếu đề mẫu có ghi điểm (ví dụ "(0,5 điểm)", "(1 điểm)").
       3. Bảo toàn đầy đủ các dạng bài đặc thù có trong đề mẫu: Đúng ghi Đ / sai ghi S, điền dấu >, <, =, điền số thích hợp vào chỗ chấm, tính giá trị biểu thức, đếm hình, nhận biết hình học, nhìn tranh viết phép tính...
-      4. Với các câu có hình vẽ minh họa / hình học / tranh đếm đồ vật trong đề mẫu: hãy tạo mã <svg>...</svg> đơn giản, rõ nét, đúng kiến thức (đổi hình/số lượng khác đề mẫu) đặt vào trường "image".
+      4. HÌNH ẢNH MINH HỌA GIỐNG ĐỀ MẪU (RẤT QUAN TRỌNG):
+         - Kiểm tra từng câu trong đề mẫu: câu nào có hình vẽ / hình học / tranh đếm đồ vật thì câu tương ứng trong đề mới BẮT BUỘC PHẢI CÓ HÌNH (tạo hình mới khác đề mẫu nhưng cùng dạng). Câu nào đề mẫu chỉ có chữ thì để "image": "" và "imagePrompt": "".
+         - Loại 1 (Hình học, nhận biết hình vuông/chữ nhật/tam giác/tròn, lưới ô vuông đếm hình, sơ đồ đơn giản): Trả mã <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150">...</svg> rõ nét (stroke="#1e40af" stroke-width="2.5", nền trắng, có nhãn Hình 1, Hình 2, Hình 3 nếu cần) trực tiếp vào trường "image" và để "imagePrompt": "".
+         - Loại 2 (Tranh minh họa đồ vật, hoa quả, con vật, tình huống để đếm hoặc viết phép tính — ví dụ khung chia 2 bên có N quả/đồ vật để viết phép cộng/trừ): Để "image": "" và viết mô tả CỰC KỲ CHI TIẾT bằng TIẾNG ANH vào trường "imagePrompt" (nêu rõ số lượng chính xác từng nhóm đồ vật khớp với đáp án, nền trắng tinh, phong cách sách giáo khoa tiểu học, không viết chữ/số đáp án lên tranh) để hệ thống tự động gọi AI vẽ tranh thật!
       5. Nếu đề mẫu có bài đọc thầm / bài đọc hiểu (ví dụ môn Tiếng Việt, Tiếng Anh): BẮT BUỘC sáng tác một bài đọc hiểu MỚI hoàn toàn cùng thể loại, độ dài và độ khó phù hợp lớp ${config.grade} đặt vào trường "readingPassage", và tất cả câu hỏi đọc hiểu phải khai thác nội dung bài đọc mới này.
       6. Có thể trả thêm trường "examHeader" mô phỏng tiêu đề đề thi phù hợp (ví dụ: ĐỀ KIỂM TRA CUỐI HỌC KỲ I - Môn ... Lớp ... - Thời gian: ... phút).`
       : (referenceFile
-        ? '- LƯU Ý QUAN TRỌNG: Người dùng có cung cấp ảnh mẫu. Hãy tạo đề thi có CẤU TRÚC, DẠNG BÀI và ĐỘ KHÓ tương tự ảnh mẫu, nhưng nội dung câu hỏi phải MỚI HOÀN TOÀN.'
-        : '');
+        ? `- LƯU Ý QUAN TRỌNG: Người dùng có cung cấp ảnh mẫu. Hãy tạo đề thi có CẤU TRÚC, DẠNG BÀI, HÌNH ẢNH và ĐỘ KHÓ tương tự ảnh mẫu, nhưng nội dung câu hỏi phải MỚI HOÀN TOÀN.
+    - Câu nào có hình học/sơ đồ: tạo mã <svg xmlns="http://www.w3.org/2000/svg" ...>...</svg> rõ nét vào trường "image".
+    - Câu nào có tranh minh họa đồ vật/hoa quả/con vật/đếm số lượng: để "image": "" và viết mô tả chi tiết bằng tiếng Anh (khớp chính xác số lượng với đáp án, nền trắng) vào trường "imagePrompt" để AI vẽ tranh.`
+        : (autoGenerateImages
+          ? `- HÌNH ẢNH MINH HỌA: Với các câu hình học/đếm hình, hãy vẽ mã <svg xmlns="http://www.w3.org/2000/svg" ...>...</svg> vào trường "image". Với các câu tiểu học cần tranh minh họa đồ vật/tình huống, hãy điền mô tả chi tiết bằng tiếng Anh vào trường "imagePrompt" để AI tự động vẽ tranh.`
+          : ''));
 
     const prompt = `Bạn là chuyên gia khảo thí Việt Nam. Hãy soạn đề thi mới hoàn toàn:
     - Môn: ${config.subject}, Lớp: ${config.grade}
@@ -427,6 +524,7 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
           level: q?.level || 'Thông hiểu',
           content: contentStr,
           image: typeof q?.image === 'string' ? q.image : '',
+          imagePrompt: typeof q?.imagePrompt === 'string' ? q.imagePrompt : (typeof q?.image_prompt === 'string' ? q.image_prompt : ''),
           options: normalizedOptions,
           answer: typeof q?.answer === 'string' ? q.answer : String(q?.answer?.text ?? q?.answer ?? ''),
           explanation: typeof q?.explanation === 'string' ? q.explanation : String(q?.explanation ?? ''),
@@ -461,6 +559,16 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
       // Hiển thị thông báo thành công
       if (stats.total > 0 && validQuestions.length < stats.total) {
         alert(`✅ Đã tạo ${validQuestions.length}/${stats.total} câu hỏi.\n\nMột số câu không hợp lệ đã được lọc bỏ.`);
+      }
+
+      // Tự động vẽ hình minh họa AI cho các câu có imagePrompt (tranh đếm đồ vật, hoa quả, tình huống...)
+      if (autoGenerateImages) {
+        const hasPendingAiImages = validQuestions.some(q => !isRenderableVisual(q.image) && getQuestionImagePrompt(q).length > 0);
+        if (hasPendingAiImages) {
+          setIsGenerating(false);
+          setGenerationStatus('');
+          generateExamImages(validQuestions, false);
+        }
       }
     } catch (error: any) {
       console.error("Exam Generation Error:", error);
@@ -1330,6 +1438,24 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
               ))}
             </div>
 
+            <div className="flex items-center justify-between gap-3 p-3 bg-amber-50/70 rounded-2xl border border-amber-200/80">
+              <div className="min-w-0">
+                <div className="text-[10px] font-black text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <i className="fas fa-palette text-amber-600"></i>
+                  <span>Tự động tạo hình ảnh như đề mẫu</span>
+                </div>
+                <p className="text-[9px] text-amber-700/80 mt-0.5 leading-snug">Tự vẽ hình học (SVG) & tranh minh họa AI cho các câu có hình.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAutoGenerateImages(prev => !prev)}
+                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 ${autoGenerateImages ? 'bg-emerald-500' : 'bg-slate-300'}`}
+                title="Bật/tắt tự động tạo hình ảnh minh họa"
+              >
+                <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${autoGenerateImages ? 'left-[22px]' : 'left-0.5'}`} />
+              </button>
+            </div>
+
             <button onClick={handleGenerate} disabled={isGenerating || (stats.total === 0 && !referenceFile)} className={`w-full py-4 text-white rounded-2xl font-black text-[10px] uppercase shadow-xl transition-all active:scale-95 disabled:opacity-50 ${isPdfReference ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-700'}`}>
               {isGenerating ? <i className="fas fa-spinner fa-spin mr-2"></i> : <i className={`fas ${isPdfReference ? 'fa-file-pdf' : 'fa-wand-magic-sparkles'} mr-2`}></i>}
               {isGenerating ? (generationStatus || 'AI đang soạn đề...') : (isPdfReference ? 'Tạo đề mới từ PDF mẫu' : 'Bắt đầu tạo đề AI')}
@@ -1347,6 +1473,15 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {questions.length > 0 && (
               <>
+                <button
+                  onClick={() => generateExamImages(questions, !questions.some(q => !isRenderableVisual(q.image) && getQuestionImagePrompt(q).length > 0))}
+                  disabled={isGeneratingImages}
+                  className="px-4 py-2 bg-pink-50 text-pink-600 rounded-xl text-[10px] font-black uppercase border border-pink-200 hover:bg-pink-100 transition-all disabled:opacity-50"
+                  title="Tự động vẽ tranh minh họa AI cho các câu hỏi cần hình"
+                >
+                  <i className={`fas ${isGeneratingImages ? 'fa-spinner fa-spin' : 'fa-palette'} mr-2`}></i>
+                  {isGeneratingImages ? `Đang vẽ (${imageGenProgress.current}/${imageGenProgress.total})` : 'Vẽ ảnh AI'}
+                </button>
                 <button onClick={handleShuffleQuestions} className="px-4 py-2 bg-slate-50 text-slate-600 rounded-xl text-[10px] font-black uppercase border border-slate-200 hover:bg-slate-100 transition-all" title="Xáo trộn thứ tự các câu hỏi">
                   <i className="fas fa-random mr-2"></i>Xáo câu
                 </button>
@@ -1478,6 +1613,29 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
               )}
               {questions.length > 0 ? (
                 <>
+                  {isGeneratingImages && (
+                    <div className="mb-4 p-4 bg-pink-50 border border-pink-200 rounded-2xl space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs font-black text-pink-700 flex items-center gap-2">
+                          <i className="fas fa-palette animate-bounce"></i>
+                          <span>AI đang vẽ hình minh họa cho đề thi ({imageGenProgress.current}/{imageGenProgress.total} ảnh)...</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => { stopImageGenRef.current = true; }}
+                          className="px-3 py-1 bg-rose-500 text-white rounded-lg text-[10px] font-black uppercase hover:bg-rose-600 transition-all"
+                        >
+                          Dừng vẽ
+                        </button>
+                      </div>
+                      <div className="h-2 bg-pink-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-pink-500 to-rose-500 transition-all duration-300"
+                          style={{ width: `${imageGenProgress.total > 0 ? Math.round((imageGenProgress.current / imageGenProgress.total) * 100) : 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
                   {questions.map((q, idx) => (
                     <div key={q.id} className={`p-4 sm:p-6 border rounded-2xl sm:rounded-[32px] transition-all flex items-start space-x-3 sm:space-x-5 ${q.type === 'Tự luận' ? 'bg-indigo-50 border-indigo-100' : 'bg-slate-50 border-slate-100'} hover:bg-white hover:shadow-xl animate-in slide-in-from-bottom-4 duration-300 relative group`}>
                       <div className="absolute top-4 right-4 sm:top-6 sm:right-6 flex space-x-1 sm:space-x-2 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-all">
@@ -1516,6 +1674,16 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
                           >
                             <i className={`fas ${speakingQuestionId === q.id ? 'fa-stop-circle' : 'fa-volume-high'}`}></i>
                             <span>{speakingQuestionId === q.id ? 'Dừng đọc' : 'AI Đọc câu hỏi'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleGenerateSingleImage(q)}
+                            disabled={activeImageIds.includes(q.id)}
+                            className="px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm active:scale-95 bg-pink-50 text-pink-700 hover:bg-pink-100 border border-pink-200 disabled:opacity-50"
+                            title="AI vẽ hoặc vẽ lại hình minh họa cho câu hỏi này"
+                          >
+                            <i className={`fas ${activeImageIds.includes(q.id) ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}`}></i>
+                            <span>{activeImageIds.includes(q.id) ? 'Đang vẽ...' : (isRenderableVisual(q.image) ? 'Vẽ lại ảnh' : 'Vẽ ảnh AI')}</span>
                           </button>
                         </div>
 
@@ -1561,7 +1729,14 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
                           </div>
                         )}
 
-                        {renderImage(q.image)}
+                        {activeImageIds.includes(q.id) ? (
+                          <div className="my-4 p-6 bg-pink-50/70 rounded-2xl border-2 border-dashed border-pink-200 flex flex-col items-center justify-center gap-2 animate-pulse">
+                            <i className="fas fa-palette text-2xl text-pink-500"></i>
+                            <span className="text-xs font-bold text-pink-700">AI đang vẽ hình minh họa cho câu {idx + 1}...</span>
+                          </div>
+                        ) : (
+                          renderImage(q.image)
+                        )}
 
                         {q.options && q.options.length > 0 && (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
