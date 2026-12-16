@@ -184,8 +184,15 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
         }
     }));
 
-    // Ma trận đặc tả (nếu có)
-    if (worksheet.matrix) {
+    // Ma trận đặc tả (chỉ xuất khi ma trận có ít nhất 1 câu hỏi > 0, tránh in trang trống toàn số 0)
+    const matrixGrandTotal = worksheet.matrix
+        ? Object.values(worksheet.matrix).reduce((acc: number, levels: any) => {
+            if (!levels || typeof levels !== 'object') return acc;
+            return acc + Object.values(levels).reduce((lAcc: number, cfg: any) => lAcc + (Number(cfg?.mcq) || 0) + (Number(cfg?.essay) || 0), 0);
+        }, 0)
+        : 0;
+
+    if (worksheet.matrix && matrixGrandTotal > 0) {
         children.push(new Paragraph({
             children: [
                 createTextRun({
@@ -293,7 +300,12 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
     for (let i = 0; i < questions.length; i++) {
         const q = questions[i] || {};
         const rawContent = q.question ?? q.content ?? "";
-        const qContent = typeof rawContent === 'string' ? rawContent : JSON.stringify(rawContent);
+        const qContentRaw = typeof rawContent === 'string' ? rawContent : JSON.stringify(rawContent);
+        const qContent = qContentRaw
+            .trim()
+            .replace(/^(?:(?:Câu|Bài)\s*\d+\s*[:.]\s*)+/i, '')
+            .replace(/\[\s*\]/g, '☐')
+            .trim();
         const qImage = q.imageUrl || q.image || "";
 
         // Tiêu đề câu hỏi
@@ -306,7 +318,7 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
                     font
                 })
             ],
-            spacing: { before: 240, after: 120 }
+            spacing: { before: 160, after: 80 }
         }));
 
         // Hình ảnh minh họa (nếu có: hỗ trợ cả URL/DataURL và mã SVG hình học)
@@ -314,21 +326,33 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
             try {
                 const trimmedImg = qImage.trim();
                 if (trimmedImg.startsWith('<svg') || /^(http|https|data:image)/i.test(trimmedImg)) {
-                    const pngBytes = await normalizeImageToPngBytes(trimmedImg);
-                    if (pngBytes && pngBytes.byteLength > 0) {
+                    const normalized = await normalizeImageToPngWithSize(trimmedImg);
+                    if (normalized && normalized.bytes.byteLength > 0) {
+                        const targetMaxW = 360;
+                        const targetMaxH = 220;
+                        let drawW = normalized.width || 300;
+                        let drawH = normalized.height || 160;
+                        if (drawW > targetMaxW) {
+                            drawH = Math.round((drawH * targetMaxW) / drawW);
+                            drawW = targetMaxW;
+                        }
+                        if (drawH > targetMaxH) {
+                            drawW = Math.round((drawW * targetMaxH) / drawH);
+                            drawH = targetMaxH;
+                        }
                         children.push(new Paragraph({
                             alignment: AlignmentType.CENTER,
                             children: [
                                 new ImageRun({
-                                    data: pngBytes,
+                                    data: normalized.bytes,
                                     transformation: {
-                                        width: 280,
-                                        height: 200,
+                                        width: Math.max(80, drawW),
+                                        height: Math.max(60, drawH),
                                     },
                                     type: "png"
                                 })
                             ],
-                            spacing: { before: 120, after: 120 }
+                            spacing: { before: 80, after: 100 }
                         }));
                     }
                 }
@@ -381,54 +405,75 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
                     spacing: { after: 120 }
                 }));
             } else {
-                // MCQ layout (2 columns)
+                // MCQ layout: nếu các phương án ngắn (3-4 đáp án tổng <= 55 ký tự) thì xếp gọn trên 1 hàng như đề mẫu
                 const cleanOptionText = (val: any) =>
                     String(typeof val === 'string' ? val : (val?.text ?? val ?? ''))
                         .trim()
                         .replace(/^(?:[A-Fa-f]\s*[.):\-]\s*)+/, '')
                         .trim();
 
-                for (let j = 0; j < effectiveOptions.length; j += 2) {
-                    const opt1Text = cleanOptionText(effectiveOptions[j]);
+                const cleanedOptions = effectiveOptions.map(cleanOptionText);
+                const totalOptChars = cleanedOptions.reduce((sum: number, t: string) => sum + t.length, 0);
 
-                    const rowChildren = [
+                if (cleanedOptions.length <= 4 && totalOptChars <= 55) {
+                    const singleRowRuns = cleanedOptions.map((optText: string, idx: number) =>
                         createTextRun({
-                            text: `${String.fromCharCode(65 + j)}. ${opt1Text}`,
+                            text: `${idx > 0 ? '\t\t' : ''}${String.fromCharCode(65 + idx)}. ${optText}`,
                             size: fontSize * 2,
                             font
                         })
-                    ];
+                    );
+                    children.push(new Paragraph({
+                        children: singleRowRuns,
+                        spacing: { after: 80 }
+                    }));
+                } else {
+                    for (let j = 0; j < cleanedOptions.length; j += 2) {
+                        const opt1Text = cleanedOptions[j];
 
-                    if (j + 1 < effectiveOptions.length) {
-                        const opt2Text = cleanOptionText(effectiveOptions[j + 1]);
-                        rowChildren.push(createTextRun({
-                            text: `\t${String.fromCharCode(65 + j + 1)}. ${opt2Text}`,
-                            size: fontSize * 2,
-                            font
+                        const rowChildren = [
+                            createTextRun({
+                                text: `${String.fromCharCode(65 + j)}. ${opt1Text}`,
+                                size: fontSize * 2,
+                                font
+                            })
+                        ];
+
+                        if (j + 1 < cleanedOptions.length) {
+                            const opt2Text = cleanedOptions[j + 1];
+                            rowChildren.push(createTextRun({
+                                text: `\t\t${String.fromCharCode(65 + j + 1)}. ${opt2Text}`,
+                                size: fontSize * 2,
+                                font
+                            }));
+                        }
+                        children.push(new Paragraph({
+                            children: rowChildren,
+                            spacing: { after: 80 }
                         }));
                     }
-                    children.push(new Paragraph({
-                        children: rowChildren,
-                        spacing: { after: 100 }
-                    }));
                 }
             }
         }
 
-        // Dòng kẻ trả lời
+        // Dòng kẻ trả lời: chỉ thêm khi câu tự luận KHÔNG có sẵn chỗ chấm / ô trống / dạng Nối / Đúng-Sai
         const isEssay = q.type === 'Tự luận' || q.type === 'essay' || q.type === 'fill' || q.type === 'arrange' || (effectiveOptions.length === 0 && q.type !== 'compare');
-        if (isEssay) {
-            const lineCount = (q.type === 'Tự luận' || q.type === 'essay') ? 4 : 1;
+        const hasInlineAnswerArea =
+            /(\.{3,}|…|_{2,}|☐|\[\s*\]|ô trống|chỗ chấm|đúng ghi đ|điền dấu|nối phép tính|nối\s)/i.test(qContent) ||
+            (qImage && qImage.trim().startsWith('<svg') && /(nối|phép tính|ô trống)/i.test(qContent));
+
+        if (isEssay && !hasInlineAnswerArea) {
+            const lineCount = (q.type === 'Tự luận' || q.type === 'essay') ? 2 : 1;
             for (let l = 0; l < lineCount; l++) {
                 children.push(new Paragraph({
                     children: [
                         createTextRun({
-                            text: l === 0 ? "Trả lời: ........................................................................................................................................................" : "..........................................................................................................................................................................",
+                            text: l === 0 ? "Trả lời: ........................................................................................................................" : "......................................................................................................................................",
                             size: fontSize * 2,
                             font
                         })
                     ],
-                    spacing: { after: 120 }
+                    spacing: { after: 80 }
                 }));
             }
         }
@@ -530,7 +575,7 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
  * Chuẩn hóa mọi định dạng ảnh (WebP, JPEG, PNG, DataURL, URL) về PNG Uint8Array thông qua Canvas
  * giúp thư viện docx không bị lỗi khi đóng gói file Word.
  */
-async function normalizeImageToPngBytes(url: string): Promise<Uint8Array | null> {
+async function normalizeImageToPngWithSize(url: string): Promise<{ bytes: Uint8Array; width: number; height: number } | null> {
     if (!url || typeof url !== 'string') return null;
 
     let resolvedUrl = url.trim();
@@ -543,7 +588,7 @@ async function normalizeImageToPngBytes(url: string): Promise<Uint8Array | null>
 
     if (typeof document !== 'undefined') {
         try {
-            const pngBytes = await new Promise<Uint8Array | null>((resolve) => {
+            const result = await new Promise<{ bytes: Uint8Array; width: number; height: number } | null>((resolve) => {
                 const img = new Image();
                 if (!resolvedUrl.startsWith('data:')) {
                     img.crossOrigin = 'anonymous';
@@ -555,10 +600,10 @@ async function normalizeImageToPngBytes(url: string): Promise<Uint8Array | null>
                 img.onload = () => {
                     clearTimeout(timer);
                     try {
-                        const maxW = 500;
+                        const maxW = 540;
                         const maxH = 380;
-                        let w = img.naturalWidth || 400;
-                        let h = img.naturalHeight || 300;
+                        let w = img.naturalWidth || 440;
+                        let h = img.naturalHeight || 220;
                         if (w > maxW) {
                             h = Math.round((h * maxW) / w);
                             w = maxW;
@@ -589,7 +634,7 @@ async function normalizeImageToPngBytes(url: string): Promise<Uint8Array | null>
                         for (let i = 0; i < binary.length; i++) {
                             bytes[i] = binary.charCodeAt(i);
                         }
-                        resolve(bytes);
+                        resolve({ bytes, width: w, height: h });
                     } catch {
                         resolve(null);
                     }
@@ -603,8 +648,8 @@ async function normalizeImageToPngBytes(url: string): Promise<Uint8Array | null>
                 img.src = resolvedUrl;
             });
 
-            if (pngBytes && pngBytes.byteLength > 0) {
-                return pngBytes;
+            if (result && result.bytes.byteLength > 0) {
+                return result;
             }
         } catch (e) {
             console.warn('Canvas image normalization fallback:', e);
@@ -613,7 +658,13 @@ async function normalizeImageToPngBytes(url: string): Promise<Uint8Array | null>
 
     if (url.trim().startsWith('<svg')) return null;
     const buf = await fetchImageAsArrayBuffer(resolvedUrl);
-    return buf ? new Uint8Array(buf) : null;
+    if (!buf) return null;
+    return { bytes: new Uint8Array(buf), width: 280, height: 200 };
+}
+
+async function normalizeImageToPngBytes(url: string): Promise<Uint8Array | null> {
+    const res = await normalizeImageToPngWithSize(url);
+    return res ? res.bytes : null;
 }
 
 /**

@@ -81,6 +81,14 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
   const stripOptionPrefix = (text: string): string =>
     String(text ?? '').trim().replace(/^(?:[A-Fa-f]\s*[.):\-]\s*)+/, '').trim();
 
+  const stripQuestionPrefix = (text: string): string =>
+    String(text ?? '').trim().replace(/^(?:(?:Câu|Bài)\s*\d+\s*[:.]\s*)+/i, '').trim();
+
+  const questionMentionsVisual = (q: ExamQuestion): boolean => {
+    const c = String(q.content || '').toLowerCase();
+    return /(quan sát tranh|nhìn tranh|trong tranh|bức tranh|hình dưới đây|hình bên|hình vẽ|hình sau|mấy hình|bao nhiêu hình|khối hình|nối phép tính)/i.test(c);
+  };
+
   const isRenderableVisual = (img?: string): boolean => {
     if (!img || typeof img !== 'string') return false;
     const t = img.trim();
@@ -91,6 +99,10 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
     if (q.imagePrompt && q.imagePrompt.trim()) return q.imagePrompt.trim();
     if (q.image && q.image.trim() && !isRenderableVisual(q.image)) {
       return q.image.replace(/^\[?HÌNH ẢNH\s*:?\s*/i, '').replace(/\]$/, '').trim();
+    }
+    if (questionMentionsVisual(q)) {
+      const hint = [q.content, q.explanation].filter(Boolean).join('. ');
+      return `Vietnamese grade ${config.grade} ${config.subject} exam worksheet illustration on pure white background, clean flat colorful educational vector cartoon, no answer text: ${hint}`;
     }
     return '';
   };
@@ -419,12 +431,14 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
       : 'TẠO ĐỀ MỚI TƯƠNG TỰ ĐỀ MẪU (giữ nguyên cấu trúc phần Trắc nghiệm/Tự luận, số câu, dạng bài và độ khó tương đương đề mẫu; sáng tạo câu hỏi MỚI HOÀN TOÀN không trùng lặp nội dung cũ).'}
     - Phân tích kỹ toàn bộ các trang có nội dung của tệp PDF mẫu (bỏ qua trang trắng nếu có):
       1. Nếu người dùng KHÔNG thiết lập ma trận riêng, hãy giữ ĐÚNG số lượng câu Trắc nghiệm và Tự luận như trong đề mẫu.
-      2. Giữ nguyên số phương án lựa chọn mỗi câu trắc nghiệm theo đề mẫu (ví dụ 3 phương án A, B, C hoặc 4 phương án A, B, C, D) và giữ mức điểm mỗi câu trong nội dung nếu đề mẫu có ghi điểm (ví dụ "(0,5 điểm)", "(1 điểm)").
-      3. Bảo toàn đầy đủ các dạng bài đặc thù có trong đề mẫu: Đúng ghi Đ / sai ghi S, điền dấu >, <, =, điền số thích hợp vào chỗ chấm, tính giá trị biểu thức, đếm hình, nhận biết hình học, nhìn tranh viết phép tính...
-      4. HÌNH ẢNH MINH HỌA GIỐNG ĐỀ MẪU (RẤT QUAN TRỌNG):
-         - Kiểm tra từng câu trong đề mẫu: câu nào có hình vẽ / hình học / tranh đếm đồ vật thì câu tương ứng trong đề mới BẮT BUỘC PHẢI CÓ HÌNH (tạo hình mới khác đề mẫu nhưng cùng dạng). Câu nào đề mẫu chỉ có chữ thì để "image": "" và "imagePrompt": "".
-         - Loại 1 (Hình học, nhận biết hình vuông/chữ nhật/tam giác/tròn, lưới ô vuông đếm hình, sơ đồ đơn giản): Trả mã <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150">...</svg> rõ nét (stroke="#1e40af" stroke-width="2.5", nền trắng, có nhãn Hình 1, Hình 2, Hình 3 nếu cần) trực tiếp vào trường "image" và để "imagePrompt": "".
-         - Loại 2 (Tranh minh họa đồ vật, hoa quả, con vật, tình huống để đếm hoặc viết phép tính — ví dụ khung chia 2 bên có N quả/đồ vật để viết phép cộng/trừ): Để "image": "" và viết mô tả CỰC KỲ CHI TIẾT bằng TIẾNG ANH vào trường "imagePrompt" (nêu rõ số lượng chính xác từng nhóm đồ vật khớp với đáp án, nền trắng tinh, phong cách sách giáo khoa tiểu học, không viết chữ/số đáp án lên tranh) để hệ thống tự động gọi AI vẽ tranh thật!
+      2. KHÔNG ghi lặp chữ "Câu 1:", "Bài 1:" ở đầu trường "content" (hệ thống sẽ tự đánh số thứ tự Câu 1, Câu 2...). Giữ nguyên số phương án lựa chọn mỗi câu trắc nghiệm theo đề mẫu (ví dụ 3 phương án A, B, C hoặc 4 phương án A, B, C, D) và KHÔNG ghi lặp chữ "A.", "B.", "C." trong nội dung phương án.
+      3. Bảo toàn đầy đủ các dạng bài đặc thù có trong đề mẫu: Đúng ghi Đ / sai ghi S (dùng ký hiệu ☐ cho ô trống), điền dấu >, <, =, điền dấu + hay -, điền số thích hợp vào chỗ chấm, tính giá trị biểu thức, nối phép tính với kết quả, đếm hình, nhận biết hình khối, nhìn tranh viết phép tính...
+      4. HÌNH ẢNH MINH HỌA GIỐNG ĐỀ MẪU (BẮT BUỘC - KHÔNG ĐƯỢC BỎ TRỐNG):
+         - Kiểm tra TỪNG CÂU trong đề mẫu: câu nào có hình vẽ / sơ đồ / câu nối / hình học / tranh đếm đồ vật thì câu tương ứng trong đề mới BẮT BUỘC PHẢI CÓ MÃ <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 160" width="460" height="160">...</svg> hoàn chỉnh, rõ nét, có màu sắc tươi sáng trực tiếp trong trường "image" (để hiển thị ngay lập tức và xuất Word không bao giờ bị mất hình):
+           * Dạng NỐI phép tính với kết quả: vẽ <svg> gồm cột trái là các hình chữ nhật có chữ phép tính và cột phải là các hình tròn có số kết quả đối diện nhau (như đề mẫu).
+           * Dạng HÌNH HỌC / hình khối / lưới đếm hình: vẽ <svg> nét đậm (stroke="#1e40af" stroke-width="2.5"), màu sắc phân biệt rõ từng khối/hình.
+           * Dạng NHÌN TRANH VIẾT PHÉP TÍNH (như tranh vịt bơi trên ao, tranh quả dứa/táo/hoa/ngôi sao chia 2 nhóm): BẮT BUỘC vẽ <svg> minh họa rõ ĐÚNG CHÍNH XÁC số lượng vật ở nhóm trái và nhóm phải khớp 100% với đáp án/giải thích, KÈM 5 ô vuông trống nối liền nhau ở phía dưới để học sinh viết phép tính. Đồng thời điền thêm mô tả tiếng Anh vào "imagePrompt" để giáo viên có thể bấm "Vẽ lại ảnh" nếu muốn.
+         - Câu nào trong đề mẫu là chữ thuần túy thì để "image": "" và "imagePrompt": "".
       5. Nếu đề mẫu có bài đọc thầm / bài đọc hiểu (ví dụ môn Tiếng Việt, Tiếng Anh): BẮT BUỘC sáng tác một bài đọc hiểu MỚI hoàn toàn cùng thể loại, độ dài và độ khó phù hợp lớp ${config.grade} đặt vào trường "readingPassage", và tất cả câu hỏi đọc hiểu phải khai thác nội dung bài đọc mới này.
       6. Có thể trả thêm trường "examHeader" mô phỏng tiêu đề đề thi phù hợp (ví dụ: ĐỀ KIỂM TRA CUỐI HỌC KỲ I - Môn ... Lớp ... - Thời gian: ... phút).`
       : (referenceFile
@@ -519,7 +533,7 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
           : undefined;
 
         const rawContent = q?.content ?? q?.question ?? q?.text ?? q?.prompt ?? q?.cauHoi ?? q?.cau_hoi ?? '';
-        const contentStr = typeof rawContent === 'string' ? rawContent : JSON.stringify(rawContent ?? '');
+        const contentStr = stripQuestionPrefix(typeof rawContent === 'string' ? rawContent : JSON.stringify(rawContent ?? ''));
 
         return {
           id: 'gen-' + Date.now().toString() + i,
@@ -1537,8 +1551,8 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
                 <button onClick={handleExportJSON} className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg hover:bg-emerald-700 transition-all flex items-center">
                   <i className="fas fa-file-code mr-2"></i>JSON
                 </button>
-                <button onClick={handleExportDOCX} className="px-4 py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg hover:bg-blue-700 transition-all flex items-center">
-                  <i className="fas fa-file-word mr-2"></i>Word
+                <button onClick={handleExportDOCX} disabled={isGeneratingImages} className="px-4 py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg hover:bg-blue-700 transition-all flex items-center disabled:opacity-50" title={isGeneratingImages ? 'Vui lòng chờ AI vẽ xong hình minh họa' : 'Xuất đề thi ra file Word (.docx)'}>
+                  <i className={`fas ${isGeneratingImages ? 'fa-spinner fa-spin' : 'fa-file-word'} mr-2`}></i>{isGeneratingImages ? 'Đang vẽ ảnh...' : 'Word'}
                 </button>
                 <button onClick={exportText} className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg hover:bg-indigo-700 transition-all flex items-center">
                   <i className="fas fa-file-lines mr-2"></i>Bản thảo
