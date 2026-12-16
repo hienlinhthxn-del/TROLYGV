@@ -451,8 +451,15 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
          - BƯỚC 1: Sáng tác 1 bài đọc hiểu MỚI HOÀN TOÀN (gồm tiêu đề + đoạn văn ngắn 3–5 câu phù hợp lớp ${config.grade}, chủ đề MỚI khác bài đọc trong đề mẫu) đặt vào trường "readingPassage" Ở ĐẦU JSON.
          - BƯỚC 2: Sau khi viết xong "readingPassage", mới soạn các câu hỏi trong "questions". MỌI câu hỏi trắc nghiệm đọc hiểu và MỌI ý Đúng/Sai PHẢI trích xuất từ CHÍNH XÁC chi tiết, câu văn, nhân vật CÓ TRONG "readingPassage" vừa viết ở Bước 1! TUYỆT ĐỐI KHÔNG chép lại câu hỏi, đáp án hay trích dẫn nào từ bài đọc cũ trong ảnh PDF mẫu!
          - TUYỆT ĐỐI KHÔNG chép lại bài đọc vào trong "content" của Câu 1.
-         - Câu điền vần/chính tả: ĐỔI SANG 2 từ tiếng Việt MỚI hoàn toàn (không chép lại từ cũ trong đề mẫu), có nghĩa thực tế, chính tả chuẩn xác 100%, phù hợp học sinh lớp ${config.grade}.
-         - Câu sắp xếp từ thành câu đúng: ĐỔI SANG 1 câu MỚI hoàn toàn (không chép lại câu cũ trong đề mẫu), các từ khi ghép lại tạo thành 1 câu hoàn chỉnh, đúng ngữ pháp, có nghĩa rõ ràng, không lặp từ vô nghĩa.
+         - Câu Đúng ghi Đ, sai ghi S (nếu có): BẮT BUỘC có 1 ý ĐÚNG hoàn toàn (khớp nguyên ý trong bài đọc mới) và 1 ý SAI rõ ràng (sai sự thật so với bài đọc mới), đặt ô vuông ☐ ở cuối mỗi ý (KHÔNG để cả 2 ý cùng Đúng hoặc mập mờ).
+         - Câu điền vần/chính tả vào chỗ chấm (nếu có):
+           * BẮT BUỘC chọn TRƯỚC 2 từ tiếng Việt phổ thông CÓ NGHĨA 100%, ưu tiên các tiếng KHÔNG dấu thanh để học sinh điền thẳng vần (ví dụ cặp "an / ang": "hoa lan" -> "hoa l.......", "cái thang" -> "cái th......."; cặp "om / ôm": "khom lưng" -> "kh....... lưng", "con tôm" -> "con t......."; cặp "ôn / ông": "thôn xóm" -> "th....... xóm", "dòng sông" -> "dòng s.......").
+           * Dùng dấu chấm "......." thay thế ĐÚNG phần vần bị khuyết (KHÔNG đặt ô vuông ☐ cho câu điền vần vào chỗ chấm).
+           * Tự ghép ngược âm đầu + vần trong đáp án kiểm tra 100% ra từ tiếng Việt có nghĩa thực tế, TUYỆT ĐỐI KHÔNG bịa từ vô nghĩa.
+         - Câu sắp xếp từ thành câu đúng (nếu có):
+           * BẮT BUỘC viết TRƯỚC 1 câu tiếng Việt hoàn chỉnh, đơn giản cho lớp ${config.grade} (4–6 từ, ví dụ: "Bố đưa bé đi chơi.", "Em rất yêu cô giáo.") đặt vào "answer".
+           * Sau đó tách ĐÚNG các từ/cụm từ của câu đó bằng dấu gạch chéo "/" (ví dụ: "đi chơi./ Bố/ bé/ đưa") rồi xáo trộn thứ tự đặt vào "content".
+           * Tự kiểm tra số từ và từng chữ trong "content" PHẢI KHỚP 100% với "answer" — TUYỆT ĐỐI KHÔNG thừa từ, thiếu từ hay đổi từ!
       5. HÌNH ẢNH MINH HỌA (CHỈ ÁP DỤNG CHO CÂU THỰC SỰ CÓ HÌNH TRONG ĐỀ MẪU):
          - Nếu câu tương ứng trong đề mẫu KHÔNG có hình vẽ/sơ đồ/tranh (ví dụ câu đọc hiểu, điền vần, sắp xếp câu, tính nhẩm) -> để "image": "" và "imagePrompt": "".
          - Nếu câu tương ứng trong đề mẫu CÓ hình vẽ / sơ đồ / câu nối / hình học / tranh đếm đồ vật -> BẮT BUỘC tạo mã <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180" width="460" height="180">...</svg> rõ nét, có màu sắc tươi sáng trực tiếp trong "image":
