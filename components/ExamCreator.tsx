@@ -461,13 +461,15 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
        - Đề mẫu có N câu -> BẮT BUỘC trả về ĐÚNG N CÂU (KHÔNG tách 1 câu có 2 phép tính như "4+2=...  8-3=..." thành 2 câu riêng!). Giữ đúng loại Trắc nghiệm (có A/B/C) hoặc Tự luận ("options": []).
     2. BẮT BUỘC THAY ĐỔI 100% SỐ LIỆU, PHÉP TÍNH & NỘI DUNG — CẤM CHÉP SỐ CŨ:
        - ${pdfCloneMode === 'variant'
-         ? 'MỌI phép tính, con số, dãy số, số lượng đồ vật trong hình, tháp số và bài đọc PHẢI ĐỔI SANG SỐ/NỘI DUNG MỚI KHÁC ĐỀ GỐC (ví dụ đề gốc "5 + 4" -> đổi thành "6 + 3"; "8 .... 5" -> đổi thành "7 .... 9"; tháp số đáy 1,1,1,1 -> đổi thành đáy 2,1,2,1 hoặc 1,2,1,2). CẤM giữ nguyên phép tính của đề gốc!'
+         ? 'ĐÚNG FORM ĐỀ GỐC, CHỈ ĐỔI SỐ: Giữ NGUYÊN 100% dạng bài, hình vẽ, số ý nhỏ và phạm vi số của đề gốc (ví dụ đề lớp 1 phạm vi 10 thì giữ kết quả trong phạm vi 10), CHỈ thay đổi các con số/phép tính/số lượng vật thành số MỚI khác đề gốc (vd "5 + 4" -> "6 + 3"; "8 .... 5" -> "7 .... 9"; tháp số đáy 1,1,1,1 -> đáy 2,1,2,1). CẤM giữ nguyên số cũ và CẤM làm mất hình vẽ của bất kỳ câu nào (như Câu 3 "Số?" có hình đếm đồ vật)!'
          : 'Giữ đúng cấu trúc và mức độ từng câu như đề mẫu, sáng tạo câu hỏi và nội dung MỚI 100%.'}
-       - Ghi ĐẦY ĐỦ tất cả biểu thức/phép tính/ý nhỏ vào "content" (ví dụ Câu Đúng/Sai phải ghi đầy đủ: "Đúng ghi Đ, sai ghi S:\\n3 < 6 ☐     9 > 10 ☐"; Câu Tính có 2 phép tính ghi trên 2 dòng trong CÙNG 1 câu).
+       - Ghi ĐẦY ĐỦ tất cả biểu thức/phép tính/ý nhỏ vào "content" (ví dụ Câu 2 Điền dấu phải ghi thẳng biểu thức "Điền dấu >, <, = vào chỗ chấm:\\n7 .... 9"; Câu Đúng/Sai ghi đầy đủ "Đúng ghi Đ, sai ghi S:\\n3 < 6 ☐     9 > 10 ☐"; Câu Tính có 2 phép tính ghi trên 2 dòng trong CÙNG 1 câu).
        - Không ghi lặp "Câu 1:", "Bài 1:" ở đầu "content" và không ghi lặp "A.", "B.", "C." trong "options".
        - Ô vuông trống điền Đ/S hoặc dấu: dùng trực tiếp ký tự ☐ (cấm dùng LaTeX $\\square$ hay [ ]).
     3. KIỂM TRA CHÍNH XÁC:
-       - Câu NỐI: mọi phép tính cột trái PHẢI có đúng kết quả ở cột phải (đảo thứ tự, không lặp danh sách số trong "content"). KHÔNG dùng matching_columns cho câu trắc nghiệm điền dấu >, <, =!
+       - Câu NỐI: mọi phép tính cột trái PHẢI có đúng kết quả ở cột phải (đảo thứ tự, không lặp danh sách số trong "content"). TUYỆT ĐỐI KHÔNG dùng matching_columns cho câu trắc nghiệm điền dấu >, <, =!
+       - Câu "Số?" có hình đếm đồ vật (như 2 hộp bút chì chỉ mũi tên xuống ô vuông): BẮT BUỘC là "Tự luận" ("options": []) và BẮT BUỘC có "visualSpec" loại "counting_groups" với "showArrowBoxes": true!
+       - Câu "Viết phép tính thích hợp với hình vẽ": BẮT BUỘC dùng "groups" gồm ĐÚNG 2 NHÓM (ví dụ 4 con + 2 con) kèm "dividerStyle": "dashed_oval" hoặc "dashed_line" và "equationBoxes": ["","","","",""] để học sinh viết được phép cộng/trừ hoàn chỉnh (ví dụ 4 + 2 = 6).
        - Câu ĐỌC HIỂU / TIẾNG VIỆT: viết bài đọc MỚI ở "readingPassage" ĐẦU JSON trước "questions". Mọi câu hỏi đọc hiểu & Đúng/Sai (1 ý Đúng rõ + 1 ý Sai rõ kèm ☐) bám sát 100% bài đọc mới; câu điền vần dùng 2 từ tiếng Việt có nghĩa 100% (dấu chấm "......."); câu sắp xếp từ khớp 100% từng từ với "answer".
     4. HÌNH VẼ CHUẨN VECTOR BẰNG "visualSpec" (ƯU TIÊN SỐ 1 — chỉ điền cho câu thực sự có hình trong đề mẫu; câu chỉ có chữ để "image": "" và không điền visualSpec):
        - Đếm đồ vật điền số vào ô dưới mỗi hộp (như 2 hộp bút chì có mũi tên chỉ xuống ô vuông):
@@ -582,15 +584,31 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
           : undefined;
 
         const rawContent = q?.content ?? q?.question ?? q?.text ?? q?.prompt ?? q?.cauHoi ?? q?.cau_hoi ?? '';
-        const contentStr = stripQuestionPrefix(typeof rawContent === 'string' ? rawContent : JSON.stringify(rawContent ?? ''));
+        let contentStr = stripQuestionPrefix(typeof rawContent === 'string' ? rawContent : JSON.stringify(rawContent ?? ''));
 
         const forceEssay = isInlineTrueFalseFill(contentStr);
         const finalIsEssay = isEssay || forceEssay;
 
         let cleanImg = '';
-        const visualSpec = q?.visualSpec && typeof q.visualSpec === 'object' && q.visualSpec.kind
+        let visualSpec = q?.visualSpec && typeof q.visualSpec === 'object' && q.visualSpec.kind
           ? q.visualSpec
           : undefined;
+
+        // Chặn AI gắn nhầm hình nối cột (matching_columns) vào câu trắc nghiệm điền dấu >, <, =
+        if (
+          visualSpec &&
+          visualSpec.kind === 'matching_columns' &&
+          !finalIsEssay &&
+          /(điền dấu|>|<|=)/i.test(contentStr) &&
+          !/nối/i.test(contentStr)
+        ) {
+          const leftExpr = Array.isArray(visualSpec.leftItems) ? visualSpec.leftItems.join('     ').trim() : '';
+          if (leftExpr && !contentStr.includes(leftExpr)) {
+            contentStr = `${contentStr}\n${leftExpr}`;
+          }
+          visualSpec = undefined;
+        }
+
         if (visualSpec) {
           try {
             const built = buildVisualSvgString(visualSpec, {
