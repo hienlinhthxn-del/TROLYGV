@@ -338,7 +338,20 @@ export function buildVisualSvgString(
     }
 
     case 'shape_sequence': {
-      const seq = spec.sequence && spec.sequence.length > 0 ? spec.sequence : [];
+      const rawSeq = spec.sequence || (spec as any).items || (spec as any).shapes || [];
+      const seq = Array.isArray(rawSeq) && rawSeq.length > 0
+        ? rawSeq
+        : [
+            { shape: 'triangle' as VisualShapeType },
+            { shape: 'rectangle' as VisualShapeType },
+            { shape: 'circle' as VisualShapeType },
+            { shape: 'triangle' as VisualShapeType },
+            { shape: 'rectangle' as VisualShapeType },
+            { shape: 'circle' as VisualShapeType },
+            { shape: 'question' as VisualShapeType },
+            { shape: 'rectangle' as VisualShapeType },
+            { shape: 'circle' as VisualShapeType },
+          ];
       const optShapes = spec.optionShapes || [];
       const cellW = 54;
       const stripW = Math.max(300, seq.length * cellW + 16);

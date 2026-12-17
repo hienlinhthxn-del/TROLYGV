@@ -456,33 +456,38 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
     const pdfSampleInstruction = isPdfReference
       ? `
     TẠO ĐỀ MỚI CÙNG FORM ĐỀ MẪU PDF (${referenceFile?.name}):
-    1. ĐÚNG MÔN & ĐÚNG SỐ CÂU: Tự nhận diện đúng môn học từ đề mẫu (trả về "detectedSubject", "examHeader"), tuyệt đối không trộn môn khác. Giữ đúng tổng số câu (N câu), đúng thứ tự Câu 1..N, đúng loại Trắc nghiệm (giữ đủ số phương án A/B/C/D) hoặc Tự luận ("options": []).
-    2. BẮT BUỘC ĐỔI MỚI SỐ LIỆU / NỘI DUNG — CẤM CHÉP LẠI ĐỀ CŨ:
+    1. ĐÚNG MÔN & ĐÚNG SỐ CÂU (KHÔNG TÁCH CÂU):
+       - Tự nhận diện đúng môn học từ đề mẫu (trả về "detectedSubject", "examHeader"), tuyệt đối không trộn môn khác.
+       - Đề mẫu có N câu -> BẮT BUỘC trả về ĐÚNG N CÂU (KHÔNG tách 1 câu có 2 phép tính như "4+2=...  8-3=..." thành 2 câu riêng!). Giữ đúng loại Trắc nghiệm (có A/B/C) hoặc Tự luận ("options": []).
+    2. BẮT BUỘC THAY ĐỔI 100% SỐ LIỆU, PHÉP TÍNH & NỘI DUNG — CẤM CHÉP SỐ CŨ:
        - ${pdfCloneMode === 'variant'
-         ? 'Giữ nguyên cấu trúc và câu dẫn từng câu giống đề mẫu, NHƯNG BẮT BUỘC THAY ĐỔI TOÀN BỘ con số, phép tính, dãy số, từ ngữ và bài đọc thành nội dung MỚI 100% (tuyệt đối không để trùng phép tính hay số cũ của đề mẫu!).'
+         ? 'MỌI phép tính, con số, dãy số, số lượng đồ vật trong hình, tháp số và bài đọc PHẢI ĐỔI SANG SỐ/NỘI DUNG MỚI KHÁC ĐỀ GỐC (ví dụ đề gốc "5 + 4" -> đổi thành "6 + 3"; "8 .... 5" -> đổi thành "7 .... 9"; tháp số đáy 1,1,1,1 -> đổi thành đáy 2,1,2,1 hoặc 1,2,1,2). CẤM giữ nguyên phép tính của đề gốc!'
          : 'Giữ đúng cấu trúc và mức độ từng câu như đề mẫu, sáng tạo câu hỏi và nội dung MỚI 100%.'}
-       - Ghi ĐẦY ĐỦ biểu thức/phép tính mới vào "content" (không bỏ sót biểu thức ở các câu Điền dấu, Tính, Số?).
+       - Ghi ĐẦY ĐỦ tất cả biểu thức/phép tính/ý nhỏ vào "content" (ví dụ Câu Đúng/Sai phải ghi đầy đủ: "Đúng ghi Đ, sai ghi S:\\n3 < 6 ☐     9 > 10 ☐"; Câu Tính có 2 phép tính ghi trên 2 dòng trong CÙNG 1 câu).
        - Không ghi lặp "Câu 1:", "Bài 1:" ở đầu "content" và không ghi lặp "A.", "B.", "C." trong "options".
-       - Ô vuông trống điền Đ/S hoặc dấu +, -, >, <, =: dùng trực tiếp ký tự ☐ (cấm dùng LaTeX $\\square$ hay [ ]).
+       - Ô vuông trống điền Đ/S hoặc dấu: dùng trực tiếp ký tự ☐ (cấm dùng LaTeX $\\square$ hay [ ]).
     3. KIỂM TRA CHÍNH XÁC:
-       - Câu NỐI: mọi phép tính cột trái PHẢI có đúng kết quả ở cột phải (đảo thứ tự, không vẽ đường nối sẵn, không lặp danh sách số trong "content").
+       - Câu NỐI: mọi phép tính cột trái PHẢI có đúng kết quả ở cột phải (đảo thứ tự, không lặp danh sách số trong "content"). KHÔNG dùng matching_columns cho câu trắc nghiệm điền dấu >, <, =!
        - Câu ĐỌC HIỂU / TIẾNG VIỆT: viết bài đọc MỚI ở "readingPassage" ĐẦU JSON trước "questions". Mọi câu hỏi đọc hiểu & Đúng/Sai (1 ý Đúng rõ + 1 ý Sai rõ kèm ☐) bám sát 100% bài đọc mới; câu điền vần dùng 2 từ tiếng Việt có nghĩa 100% (dấu chấm "......."); câu sắp xếp từ khớp 100% từng từ với "answer".
-    4. HÌNH VẼ CHUẨN VECTOR BẰNG "visualSpec" (ƯU TIÊN SỐ 1 — ĐẸP & CHÍNH XÁC 100%, chỉ điền cho câu thực sự có hình trong đề mẫu; câu chỉ có chữ để "image": "" và không điền visualSpec):
-       - Tranh đếm đồ vật / viết phép tính (như quả dứa, táo, vịt, chim, ếch, cá, hoa, sao, bóng, bút chì, cà rốt, kẹo, bướm, lá, sách):
-         "visualSpec": {"kind":"counting_groups","dividerStyle":"dashed_line","groups":[{"item":"pineapple","count":5},{"item":"pineapple","count":3}],"equationBoxes":["","","","",""]}
-         (Các item hợp lệ: pencil, apple, pineapple, frog, bird, fish, flower, star, ball, carrot, candy, butterfly, duck, leaf, book, child, dot; 5 ô equationBoxes luôn để chuỗi rỗng ""!)
+    4. HÌNH VẼ CHUẨN VECTOR BẰNG "visualSpec" (ƯU TIÊN SỐ 1 — chỉ điền cho câu thực sự có hình trong đề mẫu; câu chỉ có chữ để "image": "" và không điền visualSpec):
+       - Đếm đồ vật điền số vào ô dưới mỗi hộp (như 2 hộp bút chì có mũi tên chỉ xuống ô vuông):
+         "visualSpec": {"kind":"counting_groups","dividerStyle":"box","showArrowBoxes":true,"groups":[{"item":"pencil","count":7},{"item":"pencil","count":5}]}
+       - Tranh viết phép tính (2 nhóm vật chia vạch/hình bầu dục + 5 ô trống phép tính):
+         "visualSpec": {"kind":"counting_groups","dividerStyle":"dashed_oval","groups":[{"item":"frog","count":4},{"item":"frog","count":3}],"equationBoxes":["","","","",""]}
+         (item hợp lệ: pencil, apple, pineapple, frog, bird, fish, flower, star, ball, carrot, candy, butterfly, duck, leaf, book, child, dot; equationBoxes luôn để 5 chuỗi rỗng ""!)
+       - Dãy quy luật hình có dấu ? (BẮT BUỘC điền mảng "sequence"):
+         "visualSpec": {"kind":"shape_sequence","sequence":[{"shape":"circle"},{"shape":"triangle"},{"shape":"square"},{"shape":"circle"},{"shape":"triangle"},{"shape":"square"},{"shape":"question"},{"shape":"triangle"},{"shape":"square"}]}
        - Nhận biết hình phẳng / khối 3D (Hình 1, Hình 2, Hình 3 hoặc A, B, C, D):
-         "visualSpec": {"kind":"shape_gallery","galleryItems":[{"label":"Hình 1","shape":"rectangle"},{"label":"Hình 2","shape":"square"},{"label":"Hình 3","shape":"triangle"}]}
-         (Các shape hợp lệ: circle, triangle, square, rectangle, cube, cuboid, sphere, cylinder, star, diamond)
+         "visualSpec": {"kind":"shape_gallery","galleryItems":[{"label":"A","shape":"cuboid"},{"label":"B","shape":"cube"}]}
+         (shape hợp lệ: circle, triangle, square, rectangle, cube, cuboid, sphere, cylinder, star, diamond, question)
        - Lưới đếm hình vuông / chữ nhật / tam giác:
          "visualSpec": {"kind":"square_grid","gridRows":2,"gridCols":2,"gridDiagonals":false}
-       - Nối phép tính với kết quả (tuyệt đối không vẽ đường nối sẵn):
+       - Tháp số (BẮT BUỘC điền mảng "pyramidRows" từ đỉnh xuống đáy, ô trống là "", ĐỔI số mới khác đề gốc):
+         "visualSpec": {"kind":"number_pyramid","pyramidRows":[[""],["",""],["3","3",""],["2","1","2","1"]]}
+       - Nối phép tính với kết quả (chỉ dùng cho câu Nối):
          "visualSpec": {"kind":"matching_columns","leftItems":["8 - 3","4 + 5"],"rightItems":["9","5"]}
-       - Sắp xếp N số vào N ô tròn nối nhau:
-         "visualSpec": {"kind":"number_circles","circleCount":5}
-       - Khung ô ly tập viết Tiếng Việt lớp 1-2:
-         "visualSpec": {"kind":"handwriting_grid","writingRows":2}
-       - Dãy quy luật hình ("shape_sequence"), tháp số ("number_pyramid"), đồng hồ ("clock_face"), hình học đặc biệt ("custom_geometry").
+       - Sắp xếp N số vào N ô tròn: {"kind":"number_circles","circleCount":5}
+       - Khung ô ly tập viết Tiếng Việt: {"kind":"handwriting_grid","writingRows":2}
        - Toàn bộ đề và "explanation" viết 100% bằng TIẾNG VIỆT (trừ môn Tiếng Anh).`
       : (referenceFile
         ? `- LƯU Ý QUAN TRỌNG: Người dùng có cung cấp ảnh mẫu. Hãy tạo đề thi có CẤU TRÚC, DẠNG BÀI, HÌNH ẢNH và ĐỘ KHÓ tương tự ảnh mẫu, đúng môn học trong ảnh mẫu, nhưng nội dung câu hỏi phải MỚI HOÀN TOÀN.
