@@ -41,6 +41,111 @@ export interface ExamOption {
   image?: string;
 }
 
+export type VisualItemType =
+  | 'pencil'
+  | 'apple'
+  | 'pineapple'
+  | 'frog'
+  | 'bird'
+  | 'fish'
+  | 'flower'
+  | 'star'
+  | 'ball'
+  | 'carrot'
+  | 'candy'
+  | 'butterfly'
+  | 'duck'
+  | 'leaf'
+  | 'book'
+  | 'child'
+  | 'dot';
+
+export type VisualShapeType =
+  | 'circle'
+  | 'triangle'
+  | 'square'
+  | 'rectangle'
+  | 'cube'
+  | 'cuboid'
+  | 'sphere'
+  | 'cylinder'
+  | 'star'
+  | 'diamond'
+  | 'question';
+
+export interface QuestionVisualSpec {
+  kind:
+    | 'counting_groups'
+    | 'shape_sequence'
+    | 'shape_gallery'
+    | 'square_grid'
+    | 'number_pyramid'
+    | 'matching_columns'
+    | 'handwriting_grid'
+    | 'clock_face'
+    | 'number_circles'
+    | 'custom_geometry';
+  caption?: string;
+  groups?: Array<{
+    item: VisualItemType;
+    count: number;
+    label?: string;
+    color?: string;
+    motion?: 'static' | 'flying_away' | 'coming';
+  }>;
+  dividerStyle?: 'box' | 'dashed_oval' | 'dashed_line' | 'scene';
+  showArrowBoxes?: boolean;
+  equationBoxes?: string[];
+  sequence?: Array<{
+    shape: VisualShapeType;
+    color?: string;
+    label?: string;
+  }>;
+  optionShapes?: Array<{
+    label: string;
+    shape: VisualShapeType;
+    color?: string;
+  }>;
+  galleryItems?: Array<{
+    label: string;
+    shape: VisualShapeType;
+    color?: string;
+  }>;
+  gridRows?: number;
+  gridCols?: number;
+  gridDiagonals?: boolean;
+  pyramidRows?: string[][];
+  leftTitle?: string;
+  rightTitle?: string;
+  leftItems?: string[];
+  rightItems?: string[];
+  writingRows?: number;
+  clockHour?: number;
+  clockMinute?: number;
+  circleCount?: number;
+  geometryWidth?: number;
+  geometryHeight?: number;
+  geometryShapes?: Array<{
+    type: 'line' | 'rect' | 'circle' | 'polygon' | 'text';
+    x1?: number;
+    y1?: number;
+    x2?: number;
+    y2?: number;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+    cx?: number;
+    cy?: number;
+    r?: number;
+    points?: string;
+    text?: string;
+    fill?: string;
+    stroke?: string;
+    dashed?: boolean;
+  }>;
+}
+
 export interface ExamQuestion {
   id: string;
   type: 'Trắc nghiệm' | 'Tự luận';
@@ -52,6 +157,7 @@ export interface ExamQuestion {
   explanation?: string;
   image?: string;
   imagePrompt?: string;
+  visualSpec?: QuestionVisualSpec;
 }
 
 

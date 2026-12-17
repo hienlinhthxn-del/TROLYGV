@@ -133,56 +133,116 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
         const skipImages = options?.skipImages || false;
         console.log('[exportWorksheetToDocx] Bắt đầu export với', questions.length, 'câu hỏi, skipImages=', skipImages);
 
-    const font = 'Calibri';
+    const font = 'Times New Roman';
     const fontSize = 13;
 
     const children: any[] = [];
-    const title = worksheet.title || worksheet.header || "ĐỀ THI / PHIẾU HỌC TẬP";
+    const title = worksheet.title || worksheet.header || "ĐỀ KIỂM TRA ĐỊNH KỲ";
+    const headerLines = String(title).split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const mainTitle = (headerLines[0] || "ĐỀ KIỂM TRA ĐỊNH KỲ").toUpperCase();
+    const timeLine = headerLines.slice(1).join(' - ') || (worksheet.duration ? `Thời gian làm bài: ${worksheet.duration} phút` : 'Thời gian làm bài: 40 phút');
+    const noBorder = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+    const thinBorder = { style: BorderStyle.SINGLE, size: 4, color: '334155' };
 
-    // Tiêu đề
-    children.push(new Paragraph({
-        alignment: AlignmentType.CENTER,
-        children: [
-            createTextRun({
-                text: title.split('\n')[0].toUpperCase(),
-                bold: true,
-                size: (fontSize + 5) * 2,
-                font
+    // Bảng tiêu đề đề thi 2 cột chuẩn sư phạm Việt Nam
+    children.push(new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: [
+            new TableRow({
+                children: [
+                    new TableCell({
+                        width: { size: 46, type: WidthType.PERCENTAGE },
+                        borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+                        children: [
+                            new Paragraph({
+                                alignment: AlignmentType.CENTER,
+                                spacing: { after: 40 },
+                                children: [createTextRun({ text: (worksheet.schoolName || 'TRƯỜNG TIỂU HỌC ............................').toUpperCase(), bold: true, size: (fontSize - 1) * 2, font })]
+                            }),
+                            new Paragraph({
+                                alignment: AlignmentType.CENTER,
+                                spacing: { after: 60 },
+                                children: [createTextRun({ text: `Lớp: ${worksheet.grade || '1'}.....`, size: (fontSize - 1) * 2, font })]
+                            }),
+                            new Paragraph({
+                                alignment: AlignmentType.LEFT,
+                                spacing: { before: 40, after: 40 },
+                                children: [createTextRun({ text: 'Họ và tên: ..................................................', size: (fontSize - 1) * 2, font })]
+                            })
+                        ]
+                    }),
+                    new TableCell({
+                        width: { size: 54, type: WidthType.PERCENTAGE },
+                        borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+                        children: [
+                            new Paragraph({
+                                alignment: AlignmentType.CENTER,
+                                spacing: { after: 40 },
+                                children: [createTextRun({ text: mainTitle, bold: true, size: (fontSize - 1) * 2, font })]
+                            }),
+                            ...(worksheet.subject ? [new Paragraph({
+                                alignment: AlignmentType.CENTER,
+                                spacing: { after: 40 },
+                                children: [createTextRun({ text: `Môn: ${worksheet.subject}${worksheet.grade ? ` – Lớp ${worksheet.grade}` : ''}`, bold: true, size: (fontSize - 1) * 2, font })]
+                            })] : []),
+                            new Paragraph({
+                                alignment: AlignmentType.CENTER,
+                                spacing: { after: 40 },
+                                children: [createTextRun({ text: timeLine, italics: true, size: (fontSize - 1) * 2, font })]
+                            })
+                        ]
+                    })
+                ]
             })
-        ],
-        spacing: { after: 120 }
+        ]
     }));
 
-    // Môn học (nếu có)
-    if (worksheet.subject) {
-        children.push(new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-                createTextRun({
-                    text: `Môn: ${worksheet.subject}${worksheet.grade ? ` - Lớp: ${worksheet.grade}` : ''}`,
-                    italics: true,
-                    size: fontSize * 2,
-                    font
-                })
-            ],
-            spacing: { after: 240 }
-        }));
-    }
+    children.push(new Paragraph({ children: [createTextRun({ text: '', size: 8, font })], spacing: { after: 80 } }));
 
-    // Thông tin học sinh
-    children.push(new Paragraph({
-        children: [
-            createTextRun({
-                text: "Họ và tên: ........................................................... Lớp: ................. Ngày: ..../..../20....",
-                size: fontSize * 2,
-                font
+    // Khung Điểm & Nhận xét của giáo viên
+    children.push(new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: [
+            new TableRow({
+                children: [
+                    new TableCell({
+                        width: { size: 22, type: WidthType.PERCENTAGE },
+                        borders: { top: thinBorder, bottom: thinBorder, left: thinBorder, right: thinBorder },
+                        children: [
+                            new Paragraph({
+                                alignment: AlignmentType.CENTER,
+                                spacing: { before: 60, after: 280 },
+                                children: [createTextRun({ text: 'Điểm', bold: true, size: (fontSize - 1) * 2, font })]
+                            })
+                        ]
+                    }),
+                    new TableCell({
+                        width: { size: 78, type: WidthType.PERCENTAGE },
+                        borders: { top: thinBorder, bottom: thinBorder, left: thinBorder, right: thinBorder },
+                        children: [
+                            new Paragraph({
+                                spacing: { before: 60, after: 80 },
+                                indent: { left: 100 },
+                                children: [createTextRun({ text: 'Lời nhận xét của giáo viên:', bold: true, size: (fontSize - 1) * 2, font })]
+                            }),
+                            new Paragraph({
+                                spacing: { after: 80 },
+                                indent: { left: 100 },
+                                children: [createTextRun({ text: '....................................................................................................................', size: (fontSize - 1) * 2, font })]
+                            }),
+                            new Paragraph({
+                                spacing: { after: 60 },
+                                indent: { left: 100 },
+                                children: [createTextRun({ text: '....................................................................................................................', size: (fontSize - 1) * 2, font })]
+                            })
+                        ]
+                    })
+                ]
             })
-        ],
-        spacing: { after: 400 },
-        border: {
-            bottom: { color: "auto", space: 1, style: BorderStyle.DASH_SMALL_GAP, size: 6 }
-        }
+        ]
     }));
+
+    children.push(new Paragraph({ children: [createTextRun({ text: '', size: 8, font })], spacing: { after: 120 } }));
 
     // Ma trận đặc tả (chỉ xuất khi ma trận có ít nhất 1 câu hỏi > 0, tránh in trang trống toàn số 0)
     const matrixGrandTotal = worksheet.matrix
@@ -374,8 +434,8 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
                 if (trimmedImg.startsWith('<svg') || /^(http|https|data:image)/i.test(trimmedImg)) {
                     const normalized = await normalizeImageToPngWithSize(trimmedImg);
                     if (normalized && normalized.bytes.byteLength > 0) {
-                        const targetMaxW = 360;
-                        const targetMaxH = 220;
+                        const targetMaxW = 460;
+                        const targetMaxH = 260;
                         let drawW = normalized.width || 300;
                         let drawH = normalized.height || 160;
                         if (drawW > targetMaxW) {

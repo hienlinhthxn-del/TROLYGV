@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ExamQuestion, CognitiveLevel, Attachment } from '../types';
 import { geminiService, FilePart } from '../services/geminiService';
 import { convertPdfToImages, ocrImages } from '../services/pdfService';
+import { buildVisualSvgString } from '../services/visualSvg';
 import { exportWorksheetToDocx } from '../docxHelper';
 
 interface ExamCreatorProps {
@@ -466,12 +467,22 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
     3. KIỂM TRA CHÍNH XÁC:
        - Câu NỐI: mọi phép tính cột trái PHẢI có đúng kết quả ở cột phải (đảo thứ tự, không vẽ đường nối sẵn, không lặp danh sách số trong "content").
        - Câu ĐỌC HIỂU / TIẾNG VIỆT: viết bài đọc MỚI ở "readingPassage" ĐẦU JSON trước "questions". Mọi câu hỏi đọc hiểu & Đúng/Sai (1 ý Đúng rõ + 1 ý Sai rõ kèm ☐) bám sát 100% bài đọc mới; câu điền vần dùng 2 từ tiếng Việt có nghĩa 100% (dấu chấm "......."); câu sắp xếp từ khớp 100% từng từ với "answer".
-    4. HÌNH VẼ <svg> GỌN NHẸ, ĐÚNG FORM (chỉ vẽ cho câu thực sự có hình trong đề mẫu; câu chỉ có chữ để "image": ""):
-       - Dùng <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 160" width="460" height="160"> gọn nhẹ (tối đa 12-15 thẻ đơn giản để JSON không bị dài), hình và chữ nằm gọn trong x=15..445, y=15..145.
-       - Đếm hình: vẽ 1 khung hình chia vạch bên trong giống mẫu (không ghi chữ tên hình lên hình), đếm đúng khớp "answer".
-       - 4 đồ vật A/B/C/D: dàn đều 4 hình tại x=60, 175, 290, 405 có nhãn A, B, C, D bên dưới.
-       - Sắp xếp N số: vẽ đúng N hình tròn nối nhau.
-       - Tranh viết phép tính: vẽ 2 nhóm vật rõ ràng (đúng số lượng khớp phép tính mới) ở trên (y: 10..105) + 5 ô vuông TRỐNG HOÀN TOÀN nối liền nhau ở dưới (y: 120..152) — TUYỆT ĐỐI KHÔNG viết số hay dấu đáp án vào trong 5 ô vuông trống!
+    4. HÌNH VẼ CHUẨN VECTOR BẰNG "visualSpec" (ƯU TIÊN SỐ 1 — ĐẸP & CHÍNH XÁC 100%, chỉ điền cho câu thực sự có hình trong đề mẫu; câu chỉ có chữ để "image": "" và không điền visualSpec):
+       - Tranh đếm đồ vật / viết phép tính (như quả dứa, táo, vịt, chim, ếch, cá, hoa, sao, bóng, bút chì, cà rốt, kẹo, bướm, lá, sách):
+         "visualSpec": {"kind":"counting_groups","dividerStyle":"dashed_line","groups":[{"item":"pineapple","count":5},{"item":"pineapple","count":3}],"equationBoxes":["","","","",""]}
+         (Các item hợp lệ: pencil, apple, pineapple, frog, bird, fish, flower, star, ball, carrot, candy, butterfly, duck, leaf, book, child, dot; 5 ô equationBoxes luôn để chuỗi rỗng ""!)
+       - Nhận biết hình phẳng / khối 3D (Hình 1, Hình 2, Hình 3 hoặc A, B, C, D):
+         "visualSpec": {"kind":"shape_gallery","galleryItems":[{"label":"Hình 1","shape":"rectangle"},{"label":"Hình 2","shape":"square"},{"label":"Hình 3","shape":"triangle"}]}
+         (Các shape hợp lệ: circle, triangle, square, rectangle, cube, cuboid, sphere, cylinder, star, diamond)
+       - Lưới đếm hình vuông / chữ nhật / tam giác:
+         "visualSpec": {"kind":"square_grid","gridRows":2,"gridCols":2,"gridDiagonals":false}
+       - Nối phép tính với kết quả (tuyệt đối không vẽ đường nối sẵn):
+         "visualSpec": {"kind":"matching_columns","leftItems":["8 - 3","4 + 5"],"rightItems":["9","5"]}
+       - Sắp xếp N số vào N ô tròn nối nhau:
+         "visualSpec": {"kind":"number_circles","circleCount":5}
+       - Khung ô ly tập viết Tiếng Việt lớp 1-2:
+         "visualSpec": {"kind":"handwriting_grid","writingRows":2}
+       - Dãy quy luật hình ("shape_sequence"), tháp số ("number_pyramid"), đồng hồ ("clock_face"), hình học đặc biệt ("custom_geometry").
        - Toàn bộ đề và "explanation" viết 100% bằng TIẾNG VIỆT (trừ môn Tiếng Anh).`
       : (referenceFile
         ? `- LƯU Ý QUAN TRỌNG: Người dùng có cung cấp ảnh mẫu. Hãy tạo đề thi có CẤU TRÚC, DẠNG BÀI, HÌNH ẢNH và ĐỘ KHÓ tương tự ảnh mẫu, đúng môn học trong ảnh mẫu, nhưng nội dung câu hỏi phải MỚI HOÀN TOÀN.
@@ -570,9 +581,24 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
 
         const forceEssay = isInlineTrueFalseFill(contentStr);
         const finalIsEssay = isEssay || forceEssay;
-        const cleanImg = typeof q?.image === 'string'
-          ? sanitizeEquationBoxSvg(normalizeSvgString(q.image), contentStr)
-          : '';
+
+        let cleanImg = '';
+        const visualSpec = q?.visualSpec && typeof q.visualSpec === 'object' && q.visualSpec.kind
+          ? q.visualSpec
+          : undefined;
+        if (visualSpec) {
+          try {
+            const built = buildVisualSvgString(visualSpec, {
+              forceBlankEquationBoxes: /(viết phép tính|phép tính thích hợp)/i.test(contentStr),
+            });
+            cleanImg = built.svg;
+          } catch (svgErr) {
+            console.warn('Lỗi dựng SVG từ visualSpec:', svgErr);
+          }
+        }
+        if (!cleanImg && typeof q?.image === 'string') {
+          cleanImg = sanitizeEquationBoxSvg(normalizeSvgString(q.image), contentStr);
+        }
 
         return {
           id: 'gen-' + Date.now().toString() + i,
@@ -581,6 +607,7 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
           content: contentStr,
           image: cleanImg,
           imagePrompt: typeof q?.imagePrompt === 'string' ? q.imagePrompt : (typeof q?.image_prompt === 'string' ? q.image_prompt : ''),
+          visualSpec,
           options: finalIsEssay ? undefined : normalizedOptions,
           answer: typeof q?.answer === 'string' ? q.answer : String(q?.answer?.text ?? q?.answer ?? ''),
           explanation: typeof q?.explanation === 'string' ? q.explanation : String(q?.explanation ?? ''),

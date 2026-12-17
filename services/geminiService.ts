@@ -468,8 +468,9 @@ CẤU TRÚC JSON BẮT BUỘC (PHẢI GIỮ ĐÚNG THỨ TỰ CÁC TRƯỜNG NÀ
       "type": "Trắc nghiệm" hoặc "Tự luận",
       "level": "Nhận biết" hoặc "Thông hiểu" hoặc "Vận dụng" hoặc "Vận dụng cao",
       "content": "Nội dung đầy đủ câu hỏi (gồm cả phép tính/biểu thức nếu có)",
-      "image": "Mã <svg>...</svg> nếu là hình học/sơ đồ/câu nối/tranh minh họa, hoặc để trống",
-      "imagePrompt": "Mô tả tiếng Anh chi tiết để AI vẽ tranh minh họa nếu cần (để trống nếu không cần)",
+      "visualSpec": "Object JSON mô tả hình vẽ chuẩn (ƯU TIÊN DÙNG cho mọi câu có hình: counting_groups, shape_gallery, square_grid, matching_columns, number_circles, handwriting_grid, number_pyramid, shape_sequence, clock_face, custom_geometry; bỏ qua nếu câu chỉ có chữ)",
+      "image": "Để trống nếu đã dùng visualSpec; chỉ viết <svg> nếu cần hình ngoài visualSpec",
+      "imagePrompt": "Mô tả tiếng Anh chi tiết nếu muốn AI vẽ thêm tranh (để trống nếu không cần)",
       "options": [
         {"text": "Chỉ ghi nội dung đáp án, KHÔNG ghi A./B./C.; để mảng rỗng [] nếu là Tự luận", "image": ""}
       ],
@@ -541,6 +542,7 @@ CẤU TRÚC JSON BẮT BUỘC (PHẢI GIỮ ĐÚNG THỨ TỰ CÁC TRƯỜNG NÀ
             question: contentStr,
             image: typeof q?.image === 'string' && q.image ? q.image : (typeof q?.svg === 'string' ? q.svg : ''),
             imagePrompt: typeof q?.imagePrompt === 'string' ? q.imagePrompt : (typeof q?.image_prompt === 'string' ? q.image_prompt : ''),
+            visualSpec: q?.visualSpec && typeof q.visualSpec === 'object' ? q.visualSpec : undefined,
             options: normOpts,
             answer: typeof q?.answer === 'string' ? q.answer : String(q?.answer?.text ?? q?.answer ?? ''),
             correct_option_text: typeof q?.correct_option_text === 'string' ? q.correct_option_text : '',
