@@ -95,6 +95,16 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
     return /(quan sát tranh|nhìn tranh|trong tranh|bức tranh|hình dưới đây|hình bên|hình vẽ|hình sau|mấy hình|bao nhiêu hình|khối hình|nối phép tính)/i.test(c);
   };
 
+  const sanitizeEquationBoxSvg = (svg: string, content: string): string => {
+    if (!svg.startsWith('<svg')) return svg;
+    if (!/(viết phép tính|phép tính thích hợp)/i.test(content)) return svg;
+    // Xóa các thẻ <text> chỉ chứa chữ số hoặc dấu +, -, =, ×, : (tránh AI điền sẵn đáp án vào 5 ô trống)
+    return svg.replace(/<text\b[^>]*>\s*[0-9+\-−×x÷:=]\s*<\/text>/gi, '');
+  };
+
+  const isInlineTrueFalseFill = (content: string): boolean =>
+    /đúng ghi\s*đ.*sai ghi\s*s/i.test(content) && /☐/.test(content);
+
   const normalizeSvgString = (rawImg: string): string => {
     const trimmed = String(rawImg ?? '').trim();
     if (!trimmed.startsWith('<svg')) return trimmed;
@@ -461,7 +471,7 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
        - Đếm hình: vẽ 1 khung hình chia vạch bên trong giống mẫu (không ghi chữ tên hình lên hình), đếm đúng khớp "answer".
        - 4 đồ vật A/B/C/D: dàn đều 4 hình tại x=60, 175, 290, 405 có nhãn A, B, C, D bên dưới.
        - Sắp xếp N số: vẽ đúng N hình tròn nối nhau.
-       - Tranh viết phép tính: vẽ 2 nhóm vật rõ ràng (đúng số lượng khớp phép tính mới) ở trên (y: 10..105) + 5 ô vuông trống nối liền nhau ở dưới (y: 120..152).
+       - Tranh viết phép tính: vẽ 2 nhóm vật rõ ràng (đúng số lượng khớp phép tính mới) ở trên (y: 10..105) + 5 ô vuông TRỐNG HOÀN TOÀN nối liền nhau ở dưới (y: 120..152) — TUYỆT ĐỐI KHÔNG viết số hay dấu đáp án vào trong 5 ô vuông trống!
        - Toàn bộ đề và "explanation" viết 100% bằng TIẾNG VIỆT (trừ môn Tiếng Anh).`
       : (referenceFile
         ? `- LƯU Ý QUAN TRỌNG: Người dùng có cung cấp ảnh mẫu. Hãy tạo đề thi có CẤU TRÚC, DẠNG BÀI, HÌNH ẢNH và ĐỘ KHÓ tương tự ảnh mẫu, đúng môn học trong ảnh mẫu, nhưng nội dung câu hỏi phải MỚI HOÀN TOÀN.
@@ -558,14 +568,20 @@ const ExamCreator: React.FC<ExamCreatorProps> = ({ onExportToWorkspace, onStartP
         const rawContent = q?.content ?? q?.question ?? q?.text ?? q?.prompt ?? q?.cauHoi ?? q?.cau_hoi ?? '';
         const contentStr = stripQuestionPrefix(typeof rawContent === 'string' ? rawContent : JSON.stringify(rawContent ?? ''));
 
+        const forceEssay = isInlineTrueFalseFill(contentStr);
+        const finalIsEssay = isEssay || forceEssay;
+        const cleanImg = typeof q?.image === 'string'
+          ? sanitizeEquationBoxSvg(normalizeSvgString(q.image), contentStr)
+          : '';
+
         return {
           id: 'gen-' + Date.now().toString() + i,
-          type: isEssay ? 'Tự luận' : 'Trắc nghiệm',
+          type: finalIsEssay ? 'Tự luận' : 'Trắc nghiệm',
           level: q?.level || 'Thông hiểu',
           content: contentStr,
-          image: typeof q?.image === 'string' ? normalizeSvgString(q.image) : '',
+          image: cleanImg,
           imagePrompt: typeof q?.imagePrompt === 'string' ? q.imagePrompt : (typeof q?.image_prompt === 'string' ? q.image_prompt : ''),
-          options: isEssay ? undefined : normalizedOptions,
+          options: finalIsEssay ? undefined : normalizedOptions,
           answer: typeof q?.answer === 'string' ? q.answer : String(q?.answer?.text ?? q?.answer ?? ''),
           explanation: typeof q?.explanation === 'string' ? q.explanation : String(q?.explanation ?? ''),
         };

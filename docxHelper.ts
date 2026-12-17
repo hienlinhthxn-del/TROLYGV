@@ -339,13 +339,32 @@ export async function exportWorksheetToDocx(worksheet: any, options?: { skipImag
         }));
 
         if (contentLines.length > 1) {
-            contentLines.slice(1).forEach((subLine, sIdx) => {
-                children.push(new Paragraph({
-                    children: buildTextRunsWithBoxes(subLine, false),
-                    indent: { left: 360 },
-                    spacing: { after: sIdx === contentLines.length - 2 ? 80 : 40 }
-                }));
-            });
+            const subLines = contentLines.slice(1);
+            // Nếu có 2 hoặc 4 dòng phép tính/so sánh ngắn (<= 28 ký tự/dòng, không phải a./b.), tự động xếp gọn 2 cột như đề mẫu
+            const canPairTwoCols =
+                (subLines.length === 2 || subLines.length === 4) &&
+                subLines.every(l => l.length <= 28 && !/^[a-d][.)]\s/i.test(l));
+
+            if (canPairTwoCols) {
+                for (let sIdx = 0; sIdx < subLines.length; sIdx += 2) {
+                    const leftText = subLines[sIdx];
+                    const rightText = subLines[sIdx + 1];
+                    const combined = rightText ? `${leftText}\t\t\t${rightText}` : leftText;
+                    children.push(new Paragraph({
+                        children: buildTextRunsWithBoxes(combined, false),
+                        indent: { left: 360 },
+                        spacing: { after: sIdx + 2 >= subLines.length ? 80 : 40 }
+                    }));
+                }
+            } else {
+                subLines.forEach((subLine, sIdx) => {
+                    children.push(new Paragraph({
+                        children: buildTextRunsWithBoxes(subLine, false),
+                        indent: { left: 360 },
+                        spacing: { after: sIdx === subLines.length - 1 ? 80 : 40 }
+                    }));
+                });
+            }
         }
 
         // Hình ảnh minh họa (nếu có: hỗ trợ cả URL/DataURL và mã SVG hình học)
